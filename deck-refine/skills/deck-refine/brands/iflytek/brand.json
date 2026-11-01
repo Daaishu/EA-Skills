@@ -1,0 +1,380 @@
+{
+  "name": "iflytek",
+  "about": "科大讯飞 2026 PPT 视觉识别（浅色 / 深色两套）+ 历年领导报告里反复出现的做法。全是默认值：保住『一家人』的辨识度（左上角 Logo、品牌蓝、居中标题节奏），其余可以做得比模板更好。",
+  "slide_in": [
+    13.333,
+    7.5
+  ],
+  "logo": {
+    "rule": "页眉只放一个品牌 Logo：科大讯飞。讯飞星火、1024、AI 标、子品牌组合标不进页眉。正文里的合作方/客户 Logo 是内容，保留（logos 块）。",
+    "box_emu": [
+      254203,
+      288036,
+      1170432,
+      347472
+    ],
+    "on_light": "assets/logo-dark.png",
+    "on_dark": "assets/logo-white.png",
+    "note": "母版上已经有 Logo 时不要在页面上重复放；只有满版照片盖住母版的页面（封面、照片大字页）才在页面上补一个。超宽屏同样放左上角，按高度等比，不拉伸。"
+  },
+  "vi": {
+    "palette_ratio": "浅色调 75% : 深色调 25%（大面积清爽柔和，少量深色做对比）",
+    "light_tones": [
+      "FFFFFF",
+      "E6EFFF",
+      "CCEEFF"
+    ],
+    "dark_tones": [
+      "0061D9",
+      "001A36",
+      "000F15"
+    ],
+    "dark_template_tones": [
+      "1891FF",
+      "13539B",
+      "102855"
+    ],
+    "font": "微软雅黑；官方只用细体和常规，加粗只用于强调或分隔重要信息（实际领导稿的标题普遍加粗，可以沿用）",
+    "spacing": "字间距 0（标准）；多行正文行距 1.25 或 1.5 倍",
+    "display_fonts": "模板装饰标题用方正静蕾体（手写）/ 方正兰亭粗黑，封面常用毛笔字图片。这些不是 Windows 自带字体：只能沿用原稿已有的图片化标题，不要新写成文字。"
+  },
+  "type": {
+    "font": "微软雅黑",
+    "title": {
+      "pt": 32,
+      "bold": true,
+      "align": "ctr",
+      "y_emu": 720000,
+      "h_emu": 576000
+    },
+    "subtitle": {
+      "pt": 16,
+      "y_in": 1.5,
+      "h_in": 0.42,
+      "numbers_pt": 20
+    },
+    "body_pt": 16,
+    "caption_pt": 12,
+    "note_pt": 9,
+    "body_line": 1.25
+  },
+  "space": {
+    "margin_in": 0.6,
+    "gap_in": 0.3,
+    "content_top_in": 2.0,
+    "content_bottom_in": 6.6,
+    "banner_h_in": 0.46
+  },
+  "light": {
+    "background": "assets/bg-light.jpg",
+    "background_note": "官方浅色底：顶部是饱和天蓝（约 9DCAF8），往下变白。顶部只放深色标题；小号的蓝色或灰色字放到中下部或卡片上。想要更素净的底，用 assets/bg-light-soft.jpg（北大宣讲稿那套白里透紫的底）。",
+    "cover": [
+      "assets/cover-light-mountain.jpg",
+      "assets/cover-starfire.jpg"
+    ],
+    "section": "assets/section-light-sunrise.jpg",
+    "timeline": "assets/timeline-light-mountain.jpg",
+    "title": "001A36",
+    "text": "1E2B3C",
+    "body": "3A4A5E",
+    "muted": "4E5D72",
+    "note": "5A6B80",
+    "primary": "0061D9",
+    "bright": "0098F2",
+    "bright_note": "0098F2 在浅底上只有约 2.5–3:1，只用于填充、线条、28pt 以上的大数字；小号蓝字一律用 primary 0061D9",
+    "tint": "E6EFFF",
+    "tint2": "CCEEFF",
+    "semantic": {
+      "best": "0A7F4B",
+      "second": "0061D9",
+      "warn": "D9480F"
+    },
+    "line": "DCE6F3",
+    "line_strong": "9FC2EA",
+    "card": {
+      "fill": [
+        "grad",
+        90,
+        [
+          [
+            0,
+            "FFFFFF",
+            null
+          ],
+          [
+            100,
+            "F2F7FF",
+            null
+          ]
+        ]
+      ],
+      "line": [
+        "D6E4F5",
+        0.75
+      ],
+      "radius_in": 0.12,
+      "shadow": {
+        "blur": 24,
+        "dist": 5,
+        "dir": 90,
+        "color": "1E4FA0",
+        "alpha": 12
+      }
+    },
+    "pill": {
+      "fill": "E6EFFF",
+      "line": [
+        "9FC2EA",
+        0.75
+      ],
+      "text": "0061D9",
+      "radius_in": 0.08
+    },
+    "banner": {
+      "fill": "0061D9",
+      "text": "FFFFFF",
+      "pt": 16
+    },
+    "table": {
+      "header_fill": "0061D9",
+      "hl_header_fill": "001A36",
+      "header_color": "FFFFFF",
+      "body_fill": "FFFFFF",
+      "hl_fill": "E6EFFF",
+      "hl_color": "001A36",
+      "label_color": "1E2B3C",
+      "category_color": "001A36",
+      "value_color": "3A4A5E",
+      "inner": [
+        "DCE6F3",
+        0.5
+      ],
+      "group": [
+        "9FC2EA",
+        0.75
+      ],
+      "bottom": [
+        "0061D9",
+        1.0
+      ],
+      "shadow": {
+        "blur": 20,
+        "dist": 4,
+        "dir": 90,
+        "color": "1E4FA0",
+        "alpha": 12
+      }
+    },
+    "chart": {
+      "hero": [
+        "grad",
+        90,
+        [
+          [
+            0,
+            "38B6FF",
+            null
+          ],
+          [
+            100,
+            "0061D9",
+            null
+          ]
+        ]
+      ],
+      "other": "C5D2E3",
+      "label": "4E5D72",
+      "hero_label": "0061D9"
+    },
+    "statement_photo": "assets/statement-light-hills.jpg"
+  },
+  "dark": {
+    "background": "assets/bg-dark.jpg",
+    "background_alt": "assets/bg-dark-stars.jpg",
+    "cover": [
+      "assets/cover-dark-arc.jpg"
+    ],
+    "section": "assets/section-dark-horizon.jpg",
+    "timeline": "assets/timeline-dark-lineart.jpg",
+    "stats": "assets/stats-dark-horizon.jpg",
+    "title": "FFFFFF",
+    "text": "E6EEF8",
+    "muted": "A9BBD3",
+    "note": "8193AE",
+    "primary": "1891FF",
+    "accent": "3DC7F8",
+    "semantic": {
+      "best": "2BD98A",
+      "second": "4AA8FF"
+    },
+    "line": "27385A",
+    "line_strong": "4E6283",
+    "card": {
+      "fill": [
+        "grad",
+        90,
+        [
+          [
+            0,
+            "FFFFFF",
+            9
+          ],
+          [
+            100,
+            "3DC7F8",
+            5
+          ]
+        ]
+      ],
+      "line": [
+        "FFFFFF",
+        0.75,
+        20
+      ],
+      "radius_in": 0.14
+    },
+    "pill": {
+      "fill": [
+        "1891FF",
+        22
+      ],
+      "line": [
+        "4AA8FF",
+        0.75
+      ],
+      "text": "E6EEF8",
+      "radius_in": 0.08
+    },
+    "banner": {
+      "fill": "1891FF",
+      "text": "FFFFFF",
+      "pt": 16
+    },
+    "table": {
+      "header_fill": null,
+      "header_color": "A9BBD3",
+      "body_fill": null,
+      "hl_fill": null,
+      "hl_color": "FFFFFF",
+      "label_color": "E6EEF8",
+      "category_color": "A9BBD3",
+      "value_color": "C9D5E6",
+      "inner": [
+        "27385A",
+        0.25
+      ],
+      "group": [
+        "4E6283",
+        0.5
+      ],
+      "bottom": [
+        "6A7E9E",
+        0.75
+      ],
+      "header_rule": [
+        "2E9BD0",
+        1.0
+      ],
+      "column_band": {
+        "fill": [
+          "grad",
+          90,
+          [
+            [
+              0,
+              "1891FF",
+              42
+            ],
+            [
+              100,
+              "1891FF",
+              10
+            ]
+          ]
+        ],
+        "line": [
+          "3DC7F8",
+          0.75,
+          45
+        ]
+      }
+    },
+    "chart": {
+      "hero": [
+        "grad",
+        90,
+        [
+          [
+            0,
+            "3DC7F8",
+            null
+          ],
+          [
+            100,
+            "1677FF",
+            null
+          ]
+        ]
+      ],
+      "other": [
+        "5B6E8C",
+        70
+      ],
+      "label": "A9BBD3",
+      "hero_label": "3DC7F8"
+    }
+  },
+  "dark_to_light_map": {
+    "text": {
+      "FFFFFF": "1E2B3C",
+      "F2F7FF": "1E2B3C",
+      "F5F9FF": "1E2B3C",
+      "scheme:bg1": "1E2B3C",
+      "scheme:lt1": "1E2B3C",
+      "A4E5F6": "4E5D72",
+      "1890FF": "0061D9",
+      "00B0F0": "0061D9",
+      "3DC7F8": "0061D9"
+    },
+    "line": {
+      "FFFFFF": "A8C4E6",
+      "72B6EF": "5A9BE0",
+      "80D6F0": "2F9BE6",
+      "8BCBDF": "3E8FD0",
+      "48BCE8": "1E8BE0",
+      "506F95": "D3E0F0",
+      "scheme:bg2": "9FB2C9"
+    },
+    "fill": {
+      "102B43": "FFFFFF",
+      "102B43*alpha": "EAF2FD",
+      "A6A6A6*alpha": "FFFFFF",
+      "scheme:bg2*alpha": [
+        "FFFFFF",
+        75
+      ],
+      "72B6EF": "5A9BE0",
+      "80D6F0": "2F9BE6"
+    },
+    "note": "深色稿里画的示意图转浅色时的起点；每张图配色不同，换完一定看渲染图。"
+  },
+  "house_style": {
+    "about": "讯飞领导报告的家常做法（用户明确表达过的偏好）。这是品牌包的一部分：换品牌就换这一节，引擎和原则不变。",
+    "parallel_points": "三四个并列要点：用品牌部件库里设计师做的盘子/浅碗/圆环（motif 块，components.pptx），文字只进文字区、不压部件；细线分栏也可以接受；不用 01/02/03 编号。",
+    "questions": "问题页只抛问题：不编号、不写对应方案、不配图标；可以盛在浅碗（bowl-flat）里，留白。",
+    "modules": "一页里两三块并列内容：用大小一致的浅底透明框（panel: frame），小标题放在框上方居中，框里内容上下对齐。",
+    "logos": "原稿里的合作方/客户 Logo 保留，放进等大的白色 Logo 格（logos 块），不改成文字。母版上的品牌 Logo 只放科大讯飞。",
+    "visual_anchor": "每页至少一个视觉锚点，但锚点首先是内容（大数字、证据图、图表、并列小标题），装饰只能比文字轻。",
+    "notes": "备注/数据来源一律小号灰字，全稿同一规格；表格默认带注。",
+    "statement": "金句/结尾页用明亮的高清风景图，深色字，与前面的浅色页一脉相承。默认 brand:statement-light-hills（4000px 原图，取自北大宣讲稿）。满版大图要 ≥3840px 原图：放大出来的图在 LED 大屏上会有油画感。",
+    "voice": "措辞像人写的讲稿：不造『　·　』分隔符，不加对应关系的解释，不为了『完整』补字。",
+    "avoid_markers": [
+      "number"
+    ],
+    "icons": "图标颜色不能比文字抢眼，粗糙或与文字关系不紧的图标一律不用；宁可不画。",
+    "text_roles": "分清模块的补充结论（takeaway，正文字号）和注（小号灰字）；每张表都有注，来源不明时放「待补充」提示作者。",
+    "spacing": "小标题与内容、段落行距、模块之间要有呼吸；结论条按自己的行数定高度，一行时是细条。",
+    "icon_policy": "strict"
+  },
+  "assets_note": "cover-light-mountain.jpg：官方模板 PDF 内嵌 1672px，已去块并放大到 3840px（暗部多，放大痕迹不明显）。timeline-light-mountain.jpg 保持 1672px 原图，只适合不满版或小屏使用。statement-light-hills.jpg：4000px 原图。拿到官方原图后直接替换。"
+}

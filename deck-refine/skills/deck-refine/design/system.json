@@ -1,0 +1,249 @@
+{
+ "about": "Brand-agnostic design system used by compose.py. Brand files supply colours and art; this file supplies structure. Change values here, never per slide.",
+ "grid": {
+  "margin_in": 0.6,
+  "columns": 12,
+  "gutter_in": 0.25
+ },
+ "slots": {
+  "title_y": 0.5,
+  "title_h": 0.62,
+  "subtitle_gap": 0.06,
+  "content_gap": 0.42,
+  "content_bottom": 6.95,
+  "banner_gap": 0.3
+ },
+ "space": {
+  "xs": 0.08,
+  "s": 0.16,
+  "m": 0.3,
+  "l": 0.5,
+  "xl": 0.8,
+  "row_min": 0.2
+ },
+ "type": {
+  "title": {
+   "pt": 32,
+   "min": 28,
+   "bold": true,
+   "line": 1.0,
+   "color": "title"
+  },
+  "subtitle": {
+   "pt": 17,
+   "min": 16,
+   "bold": false,
+   "line": 1.15,
+   "color": "body",
+   "max_lines": 2
+  },
+  "lead": {
+   "pt": 20,
+   "min": 18,
+   "bold": false,
+   "line": 1.2,
+   "color": "text"
+  },
+  "h3": {
+   "pt": 18,
+   "min": 16,
+   "bold": true,
+   "line": 1.1,
+   "color": "title"
+  },
+  "body": {
+   "pt": 16,
+   "min": 14,
+   "bold": false,
+   "line": 1.3,
+   "color": "text"
+  },
+  "caption": {
+   "pt": 14,
+   "min": 13,
+   "bold": false,
+   "line": 1.2,
+   "color": "body"
+  },
+  "note": {
+   "pt": 10,
+   "min": 9,
+   "bold": false,
+   "line": 1.2,
+   "color": "note"
+  },
+  "label": {
+   "pt": 13,
+   "min": 12,
+   "bold": false,
+   "line": 1.1,
+   "color": "muted"
+  },
+  "stat": {
+   "pt": 44,
+   "min": 32,
+   "bold": true,
+   "line": 1.0,
+   "color": "primary"
+  },
+  "marker": {
+   "pt": 28,
+   "min": 22,
+   "bold": false,
+   "line": 1.0,
+   "color": "marker"
+  },
+  "table": {
+   "pt": 13,
+   "min": 10,
+   "bold": false,
+   "line": 1.05,
+   "color": "text"
+  },
+  "banner": {
+   "pt": 22,
+   "min": 18,
+   "bold": false,
+   "line": 1.15,
+   "color": "white"
+  },
+  "statement": {
+   "pt": 40,
+   "min": 30,
+   "bold": true,
+   "line": 1.15,
+   "color": "white"
+  },
+  "cover": {
+   "pt": 48,
+   "min": 36,
+   "bold": true,
+   "line": 1.1,
+   "color": "white"
+  },
+  "takeaway": {
+   "pt": 16,
+   "min": 14,
+   "bold": false,
+   "line": 1.3,
+   "color": "title"
+  }
+ },
+ "panel": {
+  "glass": {
+   "fill": [
+    "grad",
+    90,
+    [
+     [
+      0,
+      "FFFFFF",
+      62
+     ],
+     [
+      100,
+      "FFFFFF",
+      38
+     ]
+    ]
+   ],
+   "line": [
+    "FFFFFF",
+    0.75,
+    90
+   ],
+   "radius_in": 0.14,
+   "shadow": {
+    "blur": 30,
+    "dist": 6,
+    "dir": 90,
+    "color": "1E4FA0",
+    "alpha": 7
+   },
+   "pad_in": 0.28
+  },
+  "tint": {
+   "fill": [
+    "0061D9",
+    6
+   ],
+   "line": null,
+   "radius_in": 0.14,
+   "shadow": null,
+   "pad_in": 0.28
+  },
+  "line": {
+   "fill": null,
+   "line": [
+    "0061D9",
+    0.75,
+    28
+   ],
+   "radius_in": 0.14,
+   "shadow": null,
+   "pad_in": 0.28
+  },
+  "none": {
+   "fill": null,
+   "line": null,
+   "radius_in": 0,
+   "shadow": null,
+   "pad_in": 0
+  },
+  "frame": {
+   "fill": [
+    "grad",
+    90,
+    [
+     [
+      0,
+      "FFFFFF",
+      72
+     ],
+     [
+      100,
+      "FFFFFF",
+      34
+     ]
+    ]
+   ],
+   "line": [
+    "4FB0F0",
+    1.0,
+    55
+   ],
+   "radius_in": 0.16,
+   "shadow": null,
+   "pad_in": 0.22
+  }
+ },
+ "rules": {
+  "hairline": [
+   "0061D9",
+   0.75,
+   22
+  ],
+  "rule": [
+   "0061D9",
+   1.0,
+   70
+  ]
+ },
+ "image": {
+  "radius_in": 0.1,
+  "frame_line": [
+   "FFFFFF",
+   1.0,
+   85
+  ],
+  "shadow": {
+   "blur": 24,
+   "dist": 5,
+   "dir": 90,
+   "color": "1E4FA0",
+   "alpha": 10
+  }
+ },
+ "notes": "note: 一个规格全稿通用（10pt、note 色、左对齐于它注释的对象左缘、紧贴对象下方 0.1in）。表格的注写在 table.note 里，跟表格一起排。",
+ "about_roles": "title 页标题 / subtitle 副标题 / lead 导语 / h3 小标题 / body 正文 / takeaway 补充结论（一句话总结它上面的内容，正文字号、深色、可强调） / caption 说明 / note 注（来源、口径、星号说明：小号灰字，全稿一个规格） / label 标签 / stat 大数字 / banner 结论条"
+}

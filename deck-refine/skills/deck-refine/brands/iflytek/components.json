@@ -1,0 +1,49 @@
+{
+ "about": "讯飞稿子里设计师亲手做的装饰部件（components.pptx，用户提供的原始盘子、圆环素材）。引擎原样克隆这些形状，只缩放、不重画；文字只放进设计师留好的文字区（zone），放不下就报错，所以文字和部件永远不会互相遮挡。新增部件：在 components.pptx 里加一页做好的组合，在这里登记组合名和文字框名即可。",
+ "source": "components.pptx",
+ "bowl": {
+  "slide": 2,
+  "group": "组合 1",
+  "zone": "文本框 16",
+  "title_pt": 26,
+  "title_min": 20,
+  "title_color": "primary",
+  "desc": "below",
+  "desc_role": "body",
+  "default_w": 3.6,
+  "use": "三四个并列要点：短标题（≤8 字）立在碗里，说明放在碗下面",
+  "clearance_in": 0.12
+ },
+ "bowl-flat": {
+  "slide": 1,
+  "group": "组合 35",
+  "zone": "矩形 29",
+  "title_pt": 20,
+  "title_min": 16,
+  "title_color": "primary",
+  "desc": "inside",
+  "desc_role": "caption",
+  "desc_color": "text",
+  "default_w": 3.7,
+  "use": "一行短标题（问题或要点）在碗口上方，一两行说明在碗里——就是设计稿的样子；标题折行会骑在碗沿上，引擎拒绝",
+  "title_max_lines": 1,
+  "clearance_in": 0.12
+ },
+ "ring": {
+  "slide": 3,
+  "group": "组合 4",
+  "zone": "矩形 80",
+  "title_pt": 22,
+  "title_min": 18,
+  "title_color": "primary",
+  "desc": "below",
+  "desc_role": "body",
+  "default_w": 2.45,
+  "use": "三四个并列的名词短语（服务、能力、方向），字写在圆里，最多两行",
+  "zone_grow_y": 0.7,
+  "about_zone": "设计稿里的文字框比内圆小，按内圆内切区域放大 70% 高度",
+  "clearance_in": 0.12
+ },
+ "about_color": "设计稿用 1785F6 / 186FEF 配白底；放到渐变蓝底上对比度不足（约 2.7:1），标题统一改用品牌主色 0061D9。",
+ "about_clearance": "clearance_in：文字离部件边线（碗沿、碗壁、圆周）至少这么远；不够就缩字或报错，绝不压线。"
+}

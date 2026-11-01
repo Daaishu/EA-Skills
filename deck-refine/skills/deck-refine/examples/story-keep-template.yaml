@@ -1,0 +1,333 @@
+deck:
+  source: orig.pptx
+  template: keep            # 原稿母版（背景、Logo）不动
+  brand: iflytek
+  theme: light
+  scenario: briefing
+  slots: {title_y: 0.86, title_h: 0.6}
+  words: [星火AI减压星球, 讯飞星火, 星火医疗大模型, 智医助理, 一校两师一医, 心语小屋, 建平中学, 主任级医师, 中试基地]
+
+slides:
+  # 1 封面：模板原样
+  - layout: original
+    src: 1
+
+  # 2 三个模型 + 底座
+  - title: AI+教育：守护青少年心理健康
+    subtitle: 在星火大模型基础上训练了心理大模型，以及安全模型和危机预警模型，共同守护青少年心理健康
+    row_gap: 0.2
+    rows:
+      - cells:
+          - span: 12
+            blocks:
+              - type: motif
+                motif: bowl
+                size: 3.75
+                gap: 0.3
+                items:
+                  - title: 心理安全模型
+                    text: 制定敏感话题边界守护策略，既不拒答也不鼓励，而是提供科学的认知引导和行为指导，促进可信成人介入
+                  - title: "青少年心理健康\n大模型"
+                    text: 具备多模态情感识别、共情表达、寻因提问等能力，通过视频、语音、文字，7×24小时为学生提供心理辅导
+                  - title: 心理危机预警模型
+                    text: 基于情绪因果链条以及危机等级分析，实时监测自杀、自伤、家暴、欺凌等危机并预警，预警准确率达到**92.5%**
+      - cells:
+          - span: 12
+            blocks:
+              - type: cols
+                panel: tint
+                pad: 0.18
+                valign: middle
+                dividers: true
+                gap: 0.3
+                cols:
+                  - blocks:
+                      - {type: head, text: 星火认知大模型底座, align: c, color: primary}
+                  - blocks:
+                      - {type: head, text: "**10亿+**心理专业数据训练", align: c}
+                  - blocks:
+                      - {type: text, role: caption, align: c, text: "通用语言理解、推理生成\n多轮对话、安全对齐"}
+
+  # 3 证据：照片 + 数字 + 原话
+  - title: AI+教育：守护青少年心理健康
+    subtitle: 星火AI减压星球已累计在全国**7831所**中小学开展**1635万人次**心理筛查和**3341万人次**心理辅导
+    rows:
+      - h: fill
+        cells:
+          - span: 4
+            blocks:
+              - type: image
+                src: "s3:图片 3"
+                kind: photo
+                fit: cover
+                h: 3.9
+                caption: 上海建平中学的高中生正在心语小屋内与星火AI减压星球对话
+          - span: 4
+            gap: 0.26
+            blocks:
+              - {type: head, text: 已在上海浦东新区、闵行区中小学常态化应用}
+              - type: stats
+                cols: 2
+                pt: 28
+                row_gap: 0.16
+                items:
+                  - {value: "200", unit: 所+, label: 覆盖中小学}
+                  - {value: "20", unit: 万+, label: 服务师生}
+                  - {value: "8", unit: 万人次, label: AI心理筛查}
+                  - {value: "4", unit: 万人次, label: 心理科普学习}
+                  - {value: "70", unit: 万人次, label: AI心理辅导}
+                  - {value: "180", unit: 万分钟, label: AI心理辅导时长}
+          - span: 4
+            gap: 0.26
+            blocks:
+              - {type: head, text: "上海每月有近**1.1万名**青少年常态化使用"}
+              - {type: stat, value: "97209", unit: 份, label: 2026年上半年累计收到实名感谢, pt: 28, align: l}
+              - {type: text, role: body, text: "“我是清华保送生，能有今天全靠AI减压星球的帮助，它在我最抑郁的一段时间里始终陪伴在我身边，帮我度过了一个又一个难关。”"}
+              - {type: text, role: caption, align: r, text: ——上海浦东新区的高二胡同学}
+
+  # 4 照片 + 四个场景 + 底座
+  - title: "讯飞深度参与上海市教育数字化转型实践\n共促数字教育高质量发展"
+    rows:
+      - h: fill
+        cells:
+          - span: 4
+            valign: middle
+            blocks:
+              - type: image
+                src: "s4:图片 2"
+                kind: photo
+                caption: 2026年1月7日，上海市教育委员会与科大讯飞正式签署战略合作协议
+          - span: 8
+            gap: 0.12
+            valign: middle
+            blocks:
+              - type: motif
+                motif: ring
+                size: 1.7
+                gap: 0.2
+                items: [{title: 智慧管理}, {title: 精准教学}, {title: 心理健康}, {title: 科创教育}]
+              - type: cols
+                gap: 0.2
+                cols:
+                  - {gap: 0.08, blocks: [{type: text, role: caption, color: title, align: c, text: 助力管理　个性智能}, {type: text, role: label, color: text, align: c, text: "生态激活\n数据融通\n创新评价"}]}
+                  - {gap: 0.08, blocks: [{type: text, role: caption, color: title, align: c, text: 精准教学　减负增效}, {type: text, role: label, color: text, align: c, text: "智慧课堂\n智能批改\n精准分析"}]}
+                  - {gap: 0.08, blocks: [{type: text, role: caption, color: title, align: c, text: 科学监测　主动干预}, {type: text, role: label, color: text, align: c, text: "心理普测\n精准筛查\n心理辅导"}]}
+                  - {gap: 0.08, blocks: [{type: text, role: caption, color: title, align: c, text: AI启智　科创育人}, {type: text, role: label, color: text, align: c, text: "课程资源\n备授课助手\n赛事活动"}]}
+              - type: cols
+                panel: tint
+                pad: 0.14
+                cols:
+                  - gap: 0.12
+                    blocks:
+                      - {type: head, text: 教育数字基座 + 教育行业大模型, align: c, color: primary}
+                      - type: cols
+                        gap: 0.1
+                        dividers: true
+                        cols:
+                          - blocks: [{type: text, role: label, color: text, align: c, text: "海量信息的\n参数化全量记忆"}]
+                          - blocks: [{type: text, role: label, color: text, align: c, text: "任意任务的\n对话式理解"}]
+                          - blocks: [{type: text, role: label, color: text, align: c, text: "复杂逻辑的\n思维链推理"}]
+                          - blocks: [{type: text, role: label, color: text, align: c, text: "多角色多风格\n长文本生成"}]
+                          - blocks: [{type: text, role: label, color: text, align: c, text: "即时交互修正\n能力支持进化"}]
+
+  # 5 三个等大框
+  - title: AI+医疗：医疗专科AI能力达到等级医院主任级医师水平
+    subtitle: "2024年底，中国卫生人员总数达1578.0万人，执业（助理）医师约508.2万人，全科医生约64万人\n用AI提升基层诊疗能力，对防止错诊漏诊和错误用药有重要意义"
+    conclusion: 率先通过上海市医疗大模型应用检测验证中心权威评测验证
+    note: "门诊数据来源：Evaluation and accurate diagnoses of pediatric diseases using artificial intelligence，《Nature Medicine》2019；北京、安徽、无锡等多家医院2025年8—9月真实脱敏数据；住院评测方式：2025年10月针对三甲医院全科、心内科、儿科、呼吸内科等不同科室开展回顾性研究，12名副主任医师采用双盲评测，从不同维度评估大模型与医师的表现形成评测结论"
+    rows:
+      - valign: bottom
+        cells:
+          - {span: 4, blocks: [{type: head, text: 医疗认知, align: c}]}
+          - {span: 4, blocks: [{type: head, text: 门诊场景诊疗能力对比, align: c}]}
+          - {span: 4, blocks: [{type: head, text: 住院场景诊疗能力对比, align: c}]}
+      - h: fill
+        panel: frame
+        cells:
+          - span: 4
+            blocks:
+              - type: cols
+                valign: middle
+                gap: 0.15
+                cols:
+                  - {w: 1, blocks: [{type: image, src: "s5:图片 99", kind: info, h: 0.85, frame: none, small_ok: true}]}
+                  - {w: 2.8, blocks: [{type: text, role: caption, text: "业界首次机器通过\n国家临床执业医师考试笔试\n总分600分，分数线360分"}]}
+              - {type: delta, from: 456分, to: 550分, from_label: 智医助理得分, to_label: 最新得分，超过99%人类考生, pt: 30}
+          - span: 4
+            blocks:
+              - type: bars
+                h: 2.0
+                highlight: [2]
+                min: 60
+                max: 96
+                items:
+                  - {label: 低年资医师, value: 84.1, display: 84.1%}
+                  - {label: 高年资医师, value: 92.3, display: 92.3%}
+                  - {label: 星火医疗大模型, value: 93.1, display: 93.1%}
+          - span: 4
+            blocks:
+              - type: bars
+                h: 2.0
+                min: 60
+                max: 96
+                series: [主任级医师, 星火医疗大模型]
+                items:
+                  - {label: 准确性, values: [90.5, 91.3], display: [90.5%, 91.3%]}
+                  - {label: 完整性, values: [87.6, 93.9], display: [87.6%, 93.9%]}
+                  - {label: 实用性, values: [88.5, 93.0], display: [88.5%, 93.0%]}
+
+  # 6 双框：成效数字 / 中试基地
+  - title: AI+医疗：提升我国基层诊疗与公共卫生服务水平
+    note: 智医助理应用数据统计：截至2026年5月31日
+    rows:
+      - valign: bottom
+        cells:
+          - {span: 6, blocks: [{type: head, text: 智医助理全国应用成效, align: c}]}
+          - {span: 6, blocks: [{type: head, text: 国家人工智能应用中试基地（合肥）, align: c}]}
+      - h: fill
+        panel: frame
+        cells:
+          - span: 6
+            gap: 0.2
+            blocks:
+              - type: stats
+                cols: 2
+                pt: 28
+                row_gap: 0.16
+                items:
+                  - {value: "811", unit: 个, label: 覆盖区县}
+                  - {value: "12.4", unit: 亿, label: 累计辅助诊断次数}
+                  - {value: "206.7", unit: 万, label: 修正诊断数}
+                  - {value: "1.3", unit: 亿, label: 不合理处方数}
+              - {type: rule}
+              - type: cols
+                gap: 0.3
+                cols:
+                  - blocks: [{type: delta, label: 病历规范率, from: 20%, to: 97%, pt: 26}]
+                  - blocks: [{type: delta, label: 诊断合理率, from: 70%, to: 95%, pt: 26}]
+          - span: 6
+            gap: 0.3
+            blocks:
+              - {type: image, src: "s6:图片 85", kind: info, frame: none, h: 2.75}
+              - {type: text, role: takeaway, align: c, text: "2026年7月，国家卫健委将在合肥召开现场会\n组织学习AI赋能基层卫生健康领域的创新经验"}
+
+  # 7 流程 + 成效
+  - title: AI+医疗：打造家庭医生的诊疗助理，居民的健康助手
+    subtitle: "居民健康画像建设大幅提升家庭医生的诊疗能力，提升慢病管理效率，破解家医“签而不约、签而无感”的痛点\n实现从病后治疗到健康管理治未病的转变"
+    row_gap: 0.22
+    rows:
+      - h: fill
+        connector: arrow
+        valign: middle
+        cells:
+          - span: 2
+            blocks:
+              - {type: head, text: "上海市卫生健康\n数据融合平台", align: c}
+              - {type: text, role: caption, align: c, text: "病历、检验、检查\n公卫、签约……"}
+          - span: 2
+            blocks:
+              - {type: image, src: spark-mark.png, kind: info, h: 0.62, frame: none, small_ok: true}
+              - {type: head, text: "讯飞星火\n医疗大模型", align: c, color: primary}
+          - span: 3
+            blocks:
+              - {type: image, src: "s7:图片 73", kind: info, h: 1.7, small_ok: true, caption: 大模型生成签约居民的AI健康画像}
+          - span: 5
+            gap: 0.12
+            blocks:
+              - type: cols
+                valign: middle
+                gap: 0.25
+                cols:
+                  - {w: 1, blocks: [{type: image, src: "s7:图片 6", kind: info, h: 1.0, small_ok: true}]}
+                  - {w: 3.6, gap: 0.08, blocks: [{type: head, text: 面向医生：诊前摘要与画像, color: primary}, {type: text, role: body, text: 让家庭医生更及时、准确地了解居民健康状态}]}
+              - type: cols
+                valign: middle
+                gap: 0.25
+                cols:
+                  - {w: 1, blocks: [{type: image, src: "s7:image20.png", kind: info, h: 1.0, small_ok: true}]}
+                  - {w: 3.6, gap: 0.08, blocks: [{type: head, text: 面向居民：个人健康画像, color: primary}, {type: text, role: body, text: 让居民看得懂、用得上自己的健康档案}]}
+      - cells:
+          - span: 12
+            gap: 0.16
+            blocks:
+              - {type: rule}
+              - type: cols
+                cols:
+                  - {w: 1, blocks: [{type: spacer, h: 0.1}, {type: head, text: 应用成效}]}
+                  - w: 7
+                    blocks:
+                      - type: stats
+                        pt: 30
+                        items:
+                          - {value: "4", unit: 个区, label: 静安、徐汇、长宁、闵行应用}
+                          - {value: "149", unit: 万+, label: 签约居民生成健康画像量}
+                          - {value: "1521", unit: 万+, label: 诊前摘要画像医生调阅量}
+                          - {value: "97.39", unit: "%", label: 医生审核通过率}
+
+  # 8 五栏角色 + AI 带
+  - title: AI助力“一校两师一医”青少年心理健康管理新模式建设
+    subtitle: 每所中小学配备1名健康副校长、1名心理老师、1名校医，以及1名校外精神心理专科医生
+    valign: middle
+    row_gap: 0.3
+    rows:
+      - dividers: true
+        cells:
+          - span: 12
+            blocks:
+              - type: cols
+                gap: 0.3
+                pad: 0.28
+                dividers: true
+                cols:
+                  - blocks:
+                      - {type: text, role: caption, align: c, color: primary, text: 健康副校长}
+                      - {type: head, align: c, text: 分析决策}
+                      - {type: text, role: body, align: c, text: "数据汇总分析\n风险识别预警"}
+                  - blocks:
+                      - {type: text, role: caption, align: c, color: primary, text: 心理老师、校医}
+                      - {type: head, align: c, text: 心理筛查}
+                      - {type: text, role: body, align: c, text: "全员定期心理筛查\n心理健康数据采集"}
+                  - blocks:
+                      - {type: text, role: caption, align: c, color: primary, text: 心理老师}
+                      - {type: head, align: c, text: 心理辅导}
+                      - {type: text, role: body, align: c, text: "个体心理辅导\n团体心理活动"}
+                  - blocks:
+                      - {type: text, role: caption, align: c, color: primary, text: 校医}
+                      - {type: head, align: c, text: 医务支持}
+                      - {type: text, role: body, align: c, text: "身体健康评估\n心身症状识别"}
+                  - blocks:
+                      - {type: text, role: caption, align: c, color: primary, text: 专科医生}
+                      - {type: head, align: c, text: 专科诊疗}
+                      - {type: text, role: body, align: c, text: "专业评估诊断\n治疗方案制定"}
+      - cells:
+          - span: 12
+            blocks:
+              - type: cols
+                panel: tint
+                pad: 0.28
+                gap: 0.3
+                dividers: true
+                cols:
+                  - blocks:
+                      - {type: head, align: c, color: primary, text: AI数据分析平台}
+                      - {type: text, role: body, align: c, text: "风险分层、预警\n辅助决策"}
+                  - blocks:
+                      - {type: head, align: c, color: primary, text: AI智能筛查系统}
+                      - {type: text, role: body, align: c, text: "在线问卷、情绪识别\n评估"}
+                  - blocks:
+                      - {type: head, align: c, color: primary, text: AI心理助手}
+                      - {type: text, role: body, align: c, text: "智能辅导\n认知训练"}
+                  - blocks:
+                      - {type: head, align: c, color: primary, text: AI辅助校医}
+                      - {type: text, role: body, align: c, text: "心身识别\n转诊建议"}
+                  - blocks:
+                      - {type: head, align: c, color: primary, text: AI辅诊+诊后管理}
+                      - {type: text, role: body, align: c, text: "问诊、随访\n返校评估"}
+
+  # 9 收尾：原图向日葵
+  - layout: statement
+    photo: "s9:图片 4"
+    tone: dark
+    scrim: false
+    text_y: 1.75
+    title: "解放生产力　释放想象力\n以人工智能赋能上海教育卫生事业发展"
