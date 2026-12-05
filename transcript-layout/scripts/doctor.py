@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Cross-platform environment self-check for transcript-layout v4.1.
+
+Checks (100% offline, zero external API calls):
+  - OS, CPU cores, Python runtime & packages (PIL, PyMuPDF, python-docx, lxml, python-pptx)
+  - Headless PDF browser (Chrome / Edge / Chromium across Windows, macOS, Linux)
+  - PPTX converters (LibreOffice soffice cross-platform | Windows PowerPoint COM)
+  - CJK static print fonts on current OS
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import platform
+import shutil
+import sys
+from pathlib import Path
+
+REQUIRED_MODULES = {
+    "PIL": "Pillow",
+    "fitz": "PyMuPDF",
+}
+OPTIONAL_MODULES = {
+    "docx": "python-docx",
+    "lxml": "lxml",
+    "pptx": "python-pptx",
+    "numpy": "numpy",
+}
+
+
+def find_browser():
+    candidates = [
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+        "/Applications/Chromium.app/Contents/MacOS/Chromium",
+        shutil.which("google-chrome"),
+        shutil.which("google-chrome-stable"),
+        shutil.which("chromium"),
+        shutil.which("chromium-browser"),
+        shutil.which("microsoft-edge"),
+    ]
+    for c in candidates:
+        if c and os.path.exists(c):
+            return c
+    return None
+
+
+def find_pptx_converter():
+    for c in [
+        shutil.which("soffice"),
+        shutil.which("libreoffice"),
+        "/Applications/LibreOffice.app/Contents/MacOS/soffice",
+        r"C:\Program Files\LibreOffice\program\soffice.exe",
+        r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
+    ]:
+        if c and os.path.isfile(c):
+            return ("libreoffice", c)
+    for c in [
+        r"C:\Program Files\Microsoft Office\root\Office16\POWERPNT.EXE",
+        r"C:\Program Files (x86)\Microsoft Office\root\Office16\POWERPNT.EXE",
+    ]:
+        if os.path.isfile(c):
+            return ("powerpoint_com", c)
+    return ("none", None)
+
+
+def check_fonts():
+    if sys.platform == "win32":
+        fonts_dir = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "Fonts"
+        if not fonts_dir.is_dir():
+            return {}
+        files = {f.name.lower() for f in fonts_dir.iterdir() if f.is_file()}
+        return {
+            "STZhongsong": any("stzhongs" in f for f in files),
+            "STSong": any("stsong" in f for f in files),
+            "Microsoft YaHei": any("msyh" in f for f in files),
+            "SimSun": any("simsun" in f for f in files),
+        }
+    if sys.platform == "darwin":
+        return {"Songti SC (macOS)": True, "PingFang SC (macOS)": True}
+    fc = shutil.which("fc-list")
+    if fc:
+        import subprocess
+        out = subprocess.run([fc, ":lang=zh"], capture_output=True, text=True).stdout
+        return {
+            "Noto Serif CJK": "Noto Serif CJK" in out or "Source Han Serif" in out,
+            "Noto Sans CJK": "Noto Sans CJK" in out or "Source Han Sans" in out,
+        }
+    return {}
+
+
+def main():
+    req = {pkg: importlib.util.find_spec(mod) is not None for mod, pkg in REQUIRED_MODULES.items()}
+    opt = {pkg: importlib.util.find_spec(mod) is not None for mod, pkg in OPTIONAL_MODULES.items()}
+    missing = [pkg for pkg, ok in req.items() if not ok]
+
+    browser = find_browser()
+    pptx_kind, pptx_bin = find_pptx_converter()
+    fonts = check_fonts()
+
+    skill_dir = Path(__file__).resolve().parent.parent
+    logo_ok = (skill_dir / "assets" / "iflytek_logo_horizontal_dark.png").is_file()
+    ready = (not missing) and bool(browser)
+
+    result = {
+        "version": "4.1",
+        "ready": ready,
+        "os": f"{platform.system()} {platform.release()} ({os.cpu_count() or 1} cores)",
+        "python": {"executable": sys.executable, "version": sys.version.split()[0], "required": req, "optional": opt, "missing": missing},
+        "pdf_browser": browser,
+        "pptx_converter": {"kind": pptx_kind, "path": pptx_bin},
+        "fonts": fonts,
+        "assets": {"default_logo": logo_ok},
+    }
+
+    if "--json" in sys.argv:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        print(f"transcript-layout v4.1 doctor -> {'READY' if ready else 'NOT READY'}")
+        print(f"  OS/CPU : {result['os']}")
+        print(f"  Python : {result['python']['executable']} ({result['python']['version']})")
+        print(f"  Core   : {req} | Optional: {opt}")
+        if missing:
+            print(f"  Install: \"{sys.executable}\" -m pip install {' '.join(missing)}")
+        print(f"  Browser: {browser or 'NOT FOUND'}")
+        print(f"  PPTX   : {pptx_kind} ({pptx_bin or 'not installed; export PPTX to PDF first'})")
+        print(f"  Fonts  : {', '.join(k for k, v in fonts.items() if v) or 'system default'}")
+
+    return 0 if ready else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
