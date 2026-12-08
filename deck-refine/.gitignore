@@ -1,5 +1,0 @@
-skills/deck-refine/fonts/*.tt[cf]
-skills/deck-refine/fonts/*.otf
-__pycache__/
-# 开源前删除或在此忽略内部品牌包：
-# skills/deck-refine/brands/iflytek/
