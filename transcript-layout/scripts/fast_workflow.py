@@ -236,6 +236,25 @@ HEADINGS_ONLY_SCHEMA = {
     "required": ["headings"],
 }
 
+MICRO_SWEEP_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "patches": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "para_id": {"type": "string"},
+                    "raw": {"type": "string"},
+                    "fixed": {"type": "string"},
+                },
+                "required": ["para_id", "raw", "fixed"],
+            },
+        }
+    },
+    "required": ["patches"],
+}
+
 
 def run_py(script_name: str, cli_args: list[str]) -> str:
     cmd = [SKILL_PYTHON, str(SKILL_SCRIPTS / script_name)] + cli_args
@@ -284,7 +303,7 @@ def build_patch_prompt(chunk: dict, glossary: dict, speaker: str, dominant_tag: 
    - 严禁凭空编造原文或 PPT 中不存在的任何数字或事实，确保中文引号 `“”` 成对闭合。
 2. `splits`：若某段超过 260 字或段内切换发言人，给出 1-2 处适合另起自然段的开头 6-10 字精确子串（无须分段则 `[]`）。
 3. `speaker_label`：主讲人独白留空 `""`；仅当本段属于主持串场或多方互动问答切换发言人时填写。
-4. `drop_noise`：仅当 ≤18 字明显是话筒旁无关杂音/试麦时设 `true`，其余全部 `false`，一个段落 ID 都不能漏。
+4. `drop_noise`：仅当 ≤40 字明显是话筒旁无关杂音/试麦/串音时设 `true`，其余全部 `false`，一个段落 ID 都不能漏。
 
 【全局专名参考】英文/专名：{gloss_terms}；引号术语：{gloss_quotes}
 【本分片对应 PPT 原文（真相源）】
@@ -306,7 +325,7 @@ def build_verbatim_prompt(chunk: dict, glossary: dict, speaker: str, dominant_ta
     retry_note = ("\n【上一轮自动化质量门禁未通过，请针对以下问题严格修复】\n" + "\n".join(f"- {iss}" for iss in retry_issues) + "\n") if retry_issues else ""
 
     return f"""你是顶级中文出版物精校编辑，正在逐段无损精校 {speaker or '主讲人'} 逐字稿分片 {chunk['chunk_id']}。{sp_hint}
-铁律：完整保留讲话人第一人称口语节奏、过渡衔接与原貌，绝不摘要压缩或编造任何未出现事实/数字；对照 PPT 修正 ASR 错字/专名/数字并记入 `edits`；仅清纯语气词与口吃重复、补准确标点、长段用真实空行自然分段（严禁输出字面 `\\n`）；主讲人独白不加姓名，仅主持/问答切换时加 `**发言人：**`；≤18字旁人杂音设 `drop_noise:true`；禁 AI 套话与 LaTeX `$`。{retry_note}
+铁律：完整保留讲话人第一人称口语节奏、过渡衔接与原貌，绝不摘要压缩或编造任何未出现事实/数字；对照 PPT 修正 ASR 错字/专名/数字并记入 `edits`；仅清纯语气词与口吃重复、补准确标点、长段或话题切换处用真实空行自然分段（严禁输出字面 `\\n`）；主讲人独白不加姓名，仅主持/问答切换时加 `**发言人：**`，若为嵌入演示视频连续对白请用 `> ` 引用块标注 `**【视频演示】**`；≤40字旁人杂音/串音设 `drop_noise:true`；禁 AI 套话与 LaTeX `$`。{retry_note}
 【全局专名参考】英文/专名：{gloss_terms}；引号术语：{gloss_quotes}
 【本分片对应 PPT 原文】
 {local_slides_txt}
@@ -378,6 +397,7 @@ chunk_chars = int(args.get("chunk_chars", 1800))  # v5.0: smaller balanced shard
 theme = args.get("theme", "archival")
 no_parts = bool(args.get("no_parts", True))
 include_toc = bool(args.get("toc", False))
+no_toc = bool(args.get("no_toc", False))
 domain_glossary = args.get("domain_glossary", "")
 video_start_sec = float(args.get("video_start_sec", 0.0))
 video_end_sec = float(args.get("video_end_sec", 0.0))
@@ -691,6 +711,43 @@ if failed_ids:
         "--out-report", str(fidelity_report_path),
     ]))
     frep = json.loads(fidelity_report_path.read_text(encoding="utf-8"))
+
+# Layer 2 conditional ultra-fast micro-patch sweep (~2-3s ONLY when Layer 1B detects residual anomalies or low-conf glitches; 0s if clean!)
+anomalies = list(frep.get("residual_anomalies", []))
+for lc in frep.get("low_confidence_paragraphs", [])[:6]:
+    anomalies.append({"para_id": lc["para_id"], "token": ",".join(lc.get("reasons", [])), "snippet": lc.get("snippet", "")})
+if anomalies:
+    log(f"Running Layer-2 ultra-fast micro-patch sweep on {len(anomalies)} residual anomaly snippet(s)...")
+    gloss_terms = "、".join(plan.get("glossary", {}).get("english_terms", [])[:80])
+    anom_lines = "\n".join(
+        f"- [{a['para_id']}] 可疑词=`{a['token']}` | 上下文: “{a['snippet']}”"
+        for a in anomalies
+    )
+    sweep_prompt = f"""你是中文出版终审校对，请极速复核以下 {len(anomalies)} 处程序扫描出的可疑语音识别残渣（仅返回确属错误需要修正的微补丁；若原词正确则跳过不返回）：
+- `raw` 必须是上下文中逐字出现的短子串（可带 2-4 字上下文保证唯一）；
+- `fixed` 为修正后的正确专名或表述；绝不编造数字或改写正常口语。
+【PPT/全局英文专名参考】{gloss_terms}
+{f'【补充领域真相表】{domain_glossary}' if domain_glossary else ''}
+【待复核可疑片段】
+{anom_lines}
+
+直接调用 finish 返回精简 JSON patches。"""
+    sweep_res = await agent(
+        sweep_prompt,
+        schema=MICRO_SWEEP_SCHEMA,
+        role=f"Micro-Patch Sweep ({len(anomalies)} items)",
+        type_name="research",
+        model="flash",
+    )
+    micro_patches_path = work_dir / "micro_patches.json"
+    micro_patches_path.write_text(json.dumps(sweep_res, ensure_ascii=False, indent=2), encoding="utf-8")
+    if sweep_res.get("patches"):
+        log(run_py("verify_and_assemble.py", [
+            "--plan", str(work_plan_path), "--chunks-out", str(chunks_out_path),
+            "--structure-out", str(struct_out_path), "--out-md", str(transcript_md_path),
+            "--out-report", str(fidelity_report_path), "--micro-patches", str(micro_patches_path),
+        ]))
+        frep = json.loads(fidelity_report_path.read_text(encoding="utf-8"))
 
 t3_s = time.perf_counter() - t3
 log(f"Phase 3 finished in {t3_s:.2f}s | retention={frep['overall_retention_pct']}% | passed={frep['overall_passed']}")

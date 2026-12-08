@@ -125,10 +125,45 @@ def check_fonts():
     return {}
 
 
+def find_best_python():
+    """Probe local Python installs so agents immediately pick an interpreter with PIL+fitz without failing on pip."""
+    import glob
+    import subprocess
+    cands = [sys.executable, shutil.which("python"), shutil.which("python3")]
+    local_app = os.environ.get("LOCALAPPDATA", "")
+    if local_app:
+        cands.extend(sorted(glob.glob(os.path.join(local_app, "Programs", "Python", "Python*", "python.exe")), reverse=True))
+    for p in ("C:/Python312/python.exe", "C:/Python311/python.exe", "C:/Python310/python.exe"):
+        if os.path.isfile(p):
+            cands.append(p)
+    seen = set()
+    best = None
+    best_score = -1
+    for c in cands:
+        if not c or c in seen or not os.path.isfile(c):
+            continue
+        seen.add(c)
+        try:
+            r = subprocess.run(
+                [c, "-c", "import importlib.util as u; mods=['PIL','fitz','av','numpy','docx']; print(','.join(m for m in mods if u.find_spec(m)))"],
+                capture_output=True, text=True, timeout=6,
+            )
+            if r.returncode == 0:
+                have = [m for m in r.stdout.strip().split(",") if m]
+                score = (10 if "PIL" in have else 0) + (10 if "fitz" in have else 0) + len(have)
+                if score > best_score:
+                    best_score = score
+                    best = {"executable": c, "modules": have}
+        except Exception:
+            continue
+    return best
+
+
 def main():
     req = {pkg: importlib.util.find_spec(mod) is not None for mod, pkg in REQUIRED_MODULES.items()}
     opt = {pkg: importlib.util.find_spec(mod) is not None for mod, pkg in OPTIONAL_MODULES.items()}
     missing = [pkg for pkg, ok in req.items() if not ok]
+    best_py = find_best_python() if (missing or not opt.get("PyAV (video slides)")) else {"executable": sys.executable, "modules": [m for m, p in {**REQUIRED_MODULES, **OPTIONAL_MODULES}.items() if importlib.util.find_spec(m)]}
 
     browser = find_browser()
     pptx_kind, pptx_bin = find_pptx_converter()
@@ -144,12 +179,12 @@ def main():
     feishu_ready = bool(node_bin) and bool(feishu_root)
 
     result = {
-        "version": "5.0",
+        "version": "5.2",
         "ready": ready,
         "minutes_video_ready": minutes_ready,
         "feishu_doc_ready": feishu_ready,
         "os": f"{platform.system()} {platform.release()} ({os.cpu_count() or 1} cores)",
-        "python": {"executable": sys.executable, "version": sys.version.split()[0], "required": req, "optional": opt, "missing": missing},
+        "python": {"executable": sys.executable, "version": sys.version.split()[0], "required": req, "optional": opt, "missing": missing, "recommended_python": best_py},
         "pdf_browser": browser,
         "pptx_converter": {"kind": pptx_kind, "path": pptx_bin},
         "ffmpeg": ffmpeg_bin,
@@ -162,9 +197,11 @@ def main():
     if "--json" in sys.argv:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
-        print(f"transcript-layout v5.0 doctor -> {'READY' if ready else 'NOT READY'} | minutes_video={'OK' if minutes_ready else 'MISSING av/numpy'} | feishu_doc={'OK' if feishu_ready else 'MISSING node/api'}")
+        print(f"transcript-layout v5.2 doctor -> {'READY' if ready else 'NOT READY'} | minutes_video={'OK' if minutes_ready else 'MISSING av/numpy'} | feishu_doc={'OK' if feishu_ready else 'MISSING node/api'}")
         print(f"  OS/CPU : {result['os']}")
         print(f"  Python : {result['python']['executable']} ({result['python']['version']})")
+        if best_py and best_py["executable"] != sys.executable:
+            print(f"  Switch : USE {best_py['executable']} (has {', '.join(best_py['modules'])}) instead of running pip!")
         print(f"  Core   : {req} | Optional: {opt}")
         if missing:
             print(f"  Install: \"{sys.executable}\" -m pip install {' '.join(missing)}")

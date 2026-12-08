@@ -175,24 +175,34 @@ def extract_tokens_for_alignment(text: str) -> Counter:
 
 
 def build_glossary(slides: List[dict]) -> Dict[str, List[str]]:
-    """Extract Ground-Truth entities, numbers, acronyms, and headlines from all slides."""
+    """Extract Ground-Truth entities, numbers, acronyms, headlines, and number truth table from all slides."""
     titles: List[str] = []
     acronyms: Counter = Counter()
     numbers: Counter = Counter()
     quoted_terms: Counter = Counter()
+    number_truth_table: List[str] = []
+    seen_num_ctx: set = set()
 
     for s in slides:
         txt = s.get("text", "") or ""
+        sid = s["index"]
         lines = [ln.strip() for ln in txt.splitlines() if ln.strip()]
         if lines:
-            # First substantive line is usually the slide headline
             head = next((ln for ln in lines if len(ln) >= 4 and not re.match(r"^\d+$", ln)), lines[0])
-            titles.append(f"S{s['index']:02d}: {head[:60]}")
+            titles.append(f"S{sid:02d}: {head[:60]}")
         for w in re.findall(r"\b[A-Za-z][A-Za-z0-9\-\.\+]{1,24}\b", txt):
             if w.lower() not in {"the", "and", "for", "with", "from", "that", "this", "are", "was", "have", "has", "not", "all", "can", "you", "our", "its", "into", "more", "than", "also", "been", "were", "will", "com", "www", "http", "https"}:
                 acronyms[w] += 1
-        for num in re.findall(r"\d+(?:,\d{3})*(?:\.\d+)?%?", txt):
-            numbers[num.replace(",", "")] += 1
+        for m in re.finditer(r"\d+(?:,\d{3})*(?:\.\d+)?%?", txt):
+            num_clean = m.group(0).replace(",", "")
+            numbers[num_clean] += 1
+            if len(number_truth_table) < 160:
+                lo, hi = max(0, m.start() - 10), min(len(txt), m.end() + 12)
+                ctx = re.sub(r"\s+", "", txt[lo:hi])
+                key = (sid, num_clean)
+                if key not in seen_num_ctx and len(ctx) >= len(num_clean) + 2:
+                    seen_num_ctx.add(key)
+                    number_truth_table.append(f"S{sid:02d}: {ctx}")
         for q in re.findall(r"[“《「]([^”》」]{2,24})[”》」]", txt):
             quoted_terms[q] += 1
 
@@ -201,6 +211,7 @@ def build_glossary(slides: List[dict]) -> Dict[str, List[str]]:
         "english_terms": [k for k, _ in acronyms.most_common(120)],
         "slide_numbers": [k for k, _ in numbers.most_common(200)],
         "quoted_terms": [k for k, _ in quoted_terms.most_common(100)],
+        "number_truth_table": number_truth_table,
     }
 
 
@@ -252,6 +263,7 @@ def align_slides_by_timestamp(slides: List[dict], paras: List[Dict[str, str]]) -
                 "t_start": ts_s,
                 "candidate_paras": [paras[chosen]["id"]],
                 "slide_title": cap or f"图 {s['index']}",
+                "visual_density": s.get("visual_density", "high"),
             }
         )
     return results
@@ -367,6 +379,7 @@ def align_slides_monotonic_dp(slides: List[dict], paras: List[Dict[str, str]]) -
                 "dp_sim": round(sim[i][aj], 4),
                 "candidate_paras": [paras[j]["id"] for j in top_cands],
                 "slide_title": (s.get("text", "").splitlines()[0].strip()[:60] if s.get("text", "").strip() else f"图 {s['index']}"),
+                "visual_density": s.get("visual_density", "high"),
             }
         )
     return results
@@ -470,10 +483,93 @@ def infer_speaker_roster(paras: List[Dict[str, str]], main_speaker: str = "") ->
     return roster
 
 
+def analyze_diarization(paras: List[Dict[str, str]]) -> dict:
+    """
+    Evaluate speaker diarization reliability & detect localized rapid-turn demo video / Q&A bursts.
+    Prevents blind trust in noisy ASR speaker tags while spotlighting embedded video dialogues.
+    """
+    n = len(paras)
+    if n == 0:
+        return {"confidence": "single_speaker", "recommendation": "single_speaker_mode", "suspected_video_or_qa_segments": []}
+
+    speakers = [p.get("speaker", "") for p in paras]
+    non_empty = [s for s in speakers if s]
+    sp_counts = Counter(non_empty)
+    distinct = len(sp_counts)
+    switches = sum(1 for i in range(1, n) if speakers[i] and speakers[i - 1] and speakers[i] != speakers[i - 1])
+    switch_rate = switches / float(max(1, n - 1))
+
+    # Detect localized burst segments: >=6 consecutive short paragraphs (avg <=40 chars, <=55 chars each)
+    # typical of embedded video demos (e.g. voice-assistant dialogue) or rapid-fire Q&A.
+    bursts: List[dict] = []
+    i = 0
+    while i < n:
+        if paras[i]["char_count"] <= 55:
+            j = i
+            while j < n and paras[j]["char_count"] <= 60:
+                j += 1
+            seg = paras[i:j]
+            avg_c = sum(x["char_count"] for x in seg) / float(len(seg))
+            if len(seg) >= 6 and avg_c <= 38.0:
+                seg_switches = sum(1 for k in range(i + 1, j) if speakers[k] and speakers[k - 1] and speakers[k] != speakers[k - 1])
+                bursts.append(
+                    {
+                        "start_para": paras[i]["id"],
+                        "end_para": paras[j - 1]["id"],
+                        "para_count": len(seg),
+                        "avg_chars": round(avg_c, 1),
+                        "speaker_switches": seg_switches,
+                        "hint": "疑似嵌入演示视频对话或快节奏问答，建议用引用块标注【视频演示】或显式区分说话人，勿按主讲人裸正文散排",
+                    }
+                )
+            i = j
+        else:
+            i += 1
+
+    # Compute non-burst switch rate to assess overall main-talk diarization reliability
+    burst_ids = set()
+    for b in bursts:
+        in_b = False
+        for p in paras:
+            if p["id"] == b["start_para"]:
+                in_b = True
+            if in_b:
+                burst_ids.add(p["id"])
+            if p["id"] == b["end_para"]:
+                break
+    main_paras = [p for p in paras if p["id"] not in burst_ids]
+    main_sp = Counter(p["speaker"] for p in main_paras if p["speaker"])
+    dom_ratio = (main_sp.most_common(1)[0][1] / float(len(main_paras))) if main_sp and main_paras else 1.0
+    main_switches = sum(
+        1 for k in range(1, len(main_paras))
+        if main_paras[k]["speaker"] and main_paras[k - 1]["speaker"] and main_paras[k]["speaker"] != main_paras[k - 1]["speaker"]
+    )
+    main_switch_rate = main_switches / float(max(1, len(main_paras) - 1))
+
+    if distinct <= 1:
+        conf, rec = "single_speaker", "single_speaker_mode"
+    elif dom_ratio >= 0.85 and main_switch_rate <= 0.12:
+        conf, rec = "high", "dominant_speaker_with_rare_interjections"
+    elif main_switch_rate >= 0.35 or (distinct >= 4 and dom_ratio < 0.70):
+        conf, rec = "low", "noisy_diarization_treat_main_talk_as_single_speaker"
+    else:
+        conf, rec = "medium", "verify_speaker_switches_against_context"
+
+    return {
+        "confidence": conf,
+        "recommendation": rec,
+        "distinct_roles": distinct,
+        "dominant_ratio": round(dom_ratio, 3),
+        "global_switch_rate": round(switch_rate, 3),
+        "main_talk_switch_rate": round(main_switch_rate, 3),
+        "suspected_video_or_qa_segments": bursts,
+    }
+
+
 def main():
     t0 = time.perf_counter()
-    ap = argparse.ArgumentParser(description="Preprocess transcript & align slides for transcript-layout v4.0")
-    ap.add_argument("--raw", required=True, help="Raw transcript path (.txt / .docx / .md / .srt / .json)")
+    ap = argparse.ArgumentParser(description="Preprocess transcript & align slides for transcript-layout v5.2")
+    ap.add_argument("--raw", required=True, help="Raw transcript path (.txt/.docx/.md/.srt/.json) OR shareaudio.iflyrec.com URL / SAT... ID")
     ap.add_argument("--slides-text", default="", help="Path to slides_text.json from prepare_images.py")
     ap.add_argument("--vision-ocr", default="", help="Optional JSON mapping slide_index -> extracted text for photo slides")
     ap.add_argument("--speaker", default="", help="Main speaker name for global speaker roster inference")
@@ -481,7 +577,24 @@ def main():
     ap.add_argument("--chunk-chars", type=int, default=3200, help="Target chars per parallel proofreading chunk")
     args = ap.parse_args()
 
-    paras = load_raw_paragraphs(args.raw)
+    raw_input = args.raw.strip()
+    share_meta = None
+    # Auto-fetch zero-login iFlyrec shareaudio URL / SAT... ID directly into work_dir
+    import sys as _sys
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from fetch_iflyrec_share import is_iflyrec_share_input, fetch_share_to_txt
+    if is_iflyrec_share_input(raw_input) and not os.path.isfile(raw_input):
+        out_dir = Path(args.out).resolve().parent
+        fetched_txt = out_dir / "transcript_raw.txt"
+        fetched_meta = out_dir / "share_meta.json"
+        share_meta = fetch_share_to_txt(raw_input, str(fetched_txt), meta_out=str(fetched_meta))
+        print(
+            f"Auto-fetched iFlyrec share {share_meta['audio_id']} in {share_meta['elapsed_sec']}s: "
+            f"{share_meta['paragraph_count']} paras, {share_meta['char_count']} chars -> {fetched_txt}"
+        )
+        raw_input = str(fetched_txt)
+
+    paras = load_raw_paragraphs(raw_input)
     if not paras:
         raise SystemExit("ERROR: No transcript paragraphs found in --raw")
 
@@ -519,21 +632,24 @@ def main():
         for p in paras
     ]
 
-    # Detect dominant speaker tag & global speaker roster
+    # Detect dominant speaker tag, global speaker roster & diarization confidence
     sp_counts = Counter(p["speaker"] for p in paras if p["speaker"])
     dominant_speaker = sp_counts.most_common(1)[0][0] if sp_counts else ""
     speaker_roster = infer_speaker_roster(paras, main_speaker=args.speaker)
+    diarization = analyze_diarization(paras)
 
     plan = {
-        "version": "5.0",
+        "version": "5.2",
         "alignment_mode": align_mode,
-        "raw_path": str(Path(args.raw).resolve()),
+        "raw_path": str(Path(raw_input).resolve()),
+        "share_meta": share_meta,
         "total_paragraphs": len(paras),
         "total_raw_chars": sum(p["char_count"] for p in paras),
         "total_content_slides": len(content_slides),
         "chunk_count": len(chunks),
         "dominant_speaker_tag": dominant_speaker,
         "speaker_roster": speaker_roster,
+        "diarization": diarization,
         "glossary": glossary,
         "alignments": alignments,
         "para_digest": para_digest,

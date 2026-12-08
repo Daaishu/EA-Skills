@@ -230,16 +230,78 @@ async function main() {
       }
     }
 
-    // 2. Batch-create blocks (up to 45/call, chaining revision_id with zero extra getRevision calls!)
-    const imageJobs = [];
+    // 2. Streaming batch-create + wave image flush (<=10 unbound empty image blocks at any instant!)
+    // Avoids Feishu/iFlytek error 1770035 ("resource count exceed limit" when >~20 empty image placeholders exist at once).
+    const MAX_PENDING_IMAGES = 10;
+    const CONCURRENCY = 3;
+    let pendingImageJobs = [];
+    let totalExpectedImages = 0;
     let idx = 0;
     let totalCreated = 0;
+    let uploadTimeMs = 0;
 
     async function ensureRev() {
       if (rev === -1 || rev === undefined || rev === null) {
         rev = await withRetry(() => getRevision(client, docId, userOpt), 'get_rev');
       }
       return rev;
+    }
+
+    async function flushPendingImages() {
+      if (pendingImageJobs.length === 0) return;
+      const tUp0 = Date.now();
+      const jobs = pendingImageJobs;
+      pendingImageJobs = [];
+      const uploaded = [];
+      let cursor = 0;
+
+      async function uploadWorker() {
+        while (cursor < jobs.length) {
+          const job = jobs[cursor++];
+          const stat = fs.statSync(job.path);
+          const fileName = `slide_${String(job.slideKey).padStart(3, '0')}${path.extname(job.path)}`;
+          const upRes = await withRetry(
+            () => client.drive.v1.media.uploadAll({
+              data: {
+                file_name: fileName,
+                parent_type: 'docx_image',
+                parent_node: job.block_id,
+                size: stat.size,
+                file: fs.createReadStream(job.path),
+              },
+            }, userOpt),
+            `upload_${job.slideKey}`
+          );
+          const fileToken = upRes?.data?.file_token || upRes?.file_token;
+          if (!fileToken) throw new Error(`No file_token for slide ${job.slideKey}`);
+          uploaded.push({ block_id: job.block_id, file_token: fileToken });
+          await sleep(140);
+        }
+      }
+
+      await Promise.all(Array.from({ length: Math.min(CONCURRENCY, jobs.length) }, () => uploadWorker()));
+
+      const pres = await withRetry(async () => {
+        const r = await ensureRev();
+        try {
+          return await client.docx.documentBlock.batchUpdate({
+            path: { document_id: docId },
+            params: { document_revision_id: r },
+            data: {
+              requests: uploaded.map((u) => ({
+                block_id: u.block_id,
+                replace_image: { token: u.file_token },
+              })),
+            },
+          }, userOpt);
+        } catch (err) {
+          rev = -1;
+          throw err;
+        }
+      }, `patch_wave_${totalExpectedImages}`);
+      rev = pres?.data?.document_revision_id ?? -1;
+      uploadTimeMs += Date.now() - tUp0;
+      await sleep(160);
     }
 
     while (idx < items.length) {
@@ -286,95 +348,54 @@ async function main() {
 
       const batchBlocks = [];
       const batchMeta = [];
-      while (idx < items.length && batchBlocks.length < 45 && items[idx].kind !== 'callout') {
+      let batchImgs = 0;
+      while (
+        idx < items.length &&
+        batchBlocks.length < 45 &&
+        items[idx].kind !== 'callout' &&
+        (items[idx].kind !== 'image' || pendingImageJobs.length + batchImgs < MAX_PENDING_IMAGES)
+      ) {
         const it = items[idx++];
+        if (it.kind === 'image') batchImgs++;
         batchBlocks.push(it.kind === 'image' ? { block_type: 27, image: {} } : it.block);
         batchMeta.push(it);
       }
 
-      const res = await withRetry(async () => {
-        const r = await ensureRev();
-        try {
-          return await client.docx.documentBlockChildren.create({
-            path: { document_id: docId, block_id: docId },
-            params: { document_revision_id: r },
-            data: { children: batchBlocks, index: -1 },
-          }, userOpt);
-        } catch (err) {
-          rev = -1; // refresh revision on conflict
-          throw err;
-        }
-      }, `create_batch_${idx}`);
-      rev = res?.data?.document_revision_id ?? -1;
-      const created = res?.data?.children || [];
-      created.forEach((blk, j) => {
-        if (batchMeta[j].kind === 'image') {
-          imageJobs.push({ block_id: blk.block_id, path: batchMeta[j].path, slideKey: batchMeta[j].slideKey });
-        }
-      });
-      totalCreated += created.length;
-      await sleep(200);
-    }
-    const tBlocks = (Date.now() - t0) / 1000;
-
-    // 3. Adaptive concurrent image upload (3 workers with gentle pacing -> minimizes 99991400 retries!)
-    const uploaded = [];
-    let cursor = 0;
-    const CONCURRENCY = 3;
-
-    async function uploadWorker() {
-      while (cursor < imageJobs.length) {
-        const job = imageJobs[cursor++];
-        const stat = fs.statSync(job.path);
-        const fileName = `slide_${String(job.slideKey).padStart(3, '0')}${path.extname(job.path)}`;
-        const upRes = await withRetry(
-          () => client.drive.v1.media.uploadAll({
-            data: {
-              file_name: fileName,
-              parent_type: 'docx_image',
-              parent_node: job.block_id,
-              size: stat.size,
-              file: fs.createReadStream(job.path),
-            },
-          }, userOpt),
-          `upload_${job.slideKey}`
-        );
-        const fileToken = upRes?.data?.file_token || upRes?.file_token;
-        if (!fileToken) throw new Error(`No file_token for slide ${job.slideKey}`);
-        uploaded.push({ block_id: job.block_id, file_token: fileToken });
+      if (batchBlocks.length > 0) {
+        const res = await withRetry(async () => {
+          const r = await ensureRev();
+          try {
+            return await client.docx.documentBlockChildren.create({
+              path: { document_id: docId, block_id: docId },
+              params: { document_revision_id: r },
+              data: { children: batchBlocks, index: -1 },
+            }, userOpt);
+          } catch (err) {
+            rev = -1; // refresh revision on conflict
+            throw err;
+          }
+        }, `create_batch_${idx}`);
+        rev = res?.data?.document_revision_id ?? -1;
+        const created = res?.data?.children || [];
+        created.forEach((blk, j) => {
+          if (batchMeta[j].kind === 'image') {
+            pendingImageJobs.push({ block_id: blk.block_id, path: batchMeta[j].path, slideKey: batchMeta[j].slideKey });
+            totalExpectedImages++;
+          }
+        });
+        totalCreated += created.length;
         await sleep(160);
+      }
+
+      if (pendingImageJobs.length >= MAX_PENDING_IMAGES) {
+        await flushPendingImages();
       }
     }
 
-    if (imageJobs.length > 0) {
-      await Promise.all(Array.from({ length: Math.min(CONCURRENCY, imageJobs.length) }, () => uploadWorker()));
-    }
-    const tUpload = (Date.now() - t0) / 1000;
-
-    // 4. Batch patch replace_image (up to 45 per call!)
-    for (let p = 0; p < uploaded.length; p += 45) {
-      const slice = uploaded.slice(p, p + 45);
-      const pres = await withRetry(async () => {
-        const r = await ensureRev();
-        try {
-          return await client.docx.documentBlock.batchUpdate({
-            path: { document_id: docId },
-            params: { document_revision_id: r },
-            data: {
-              requests: slice.map((u) => ({
-                block_id: u.block_id,
-                replace_image: { token: u.file_token },
-              })),
-            },
-          }, userOpt);
-        } catch (err) {
-          rev = -1;
-          throw err;
-        }
-      }, `patch_${p}`);
-      rev = pres?.data?.document_revision_id ?? -1;
-      await sleep(200);
-    }
+    // Flush remaining tail images (< MAX_PENDING_IMAGES)
+    await flushPendingImages();
+    const tUpload = uploadTimeMs / 1000;
+    const tBlocks = Math.max(0, (Date.now() - t0 - uploadTimeMs) / 1000);
 
     // 5. Final verification
     const allBlocks = await withRetry(
@@ -388,14 +409,14 @@ async function main() {
     );
     const verifiedImages = allBlocks.filter((b) => b.block_type === 27 && b.image?.token).length;
     const result = {
-      success: verifiedImages === imageJobs.length,
+      success: verifiedImages === totalExpectedImages,
       document_id: docId,
       title: DOC_TITLE,
       url: docUrl,
       permission: PERMISSION,
       total_blocks: allBlocks.length,
       verified_images: verifiedImages,
-      expected_images: imageJobs.length,
+      expected_images: totalExpectedImages,
       timings_sec: {
         blocks: Number(tBlocks.toFixed(1)),
         upload_cum: Number(tUpload.toFixed(1)),

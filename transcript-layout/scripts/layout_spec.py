@@ -71,6 +71,7 @@ class MonographGrid:
     mat_pad_x_mm: float = 6.5
     mat_pad_y_mm: float = 6.0
     img_landscape_max_h_mm: float = 102.0
+    img_low_density_max_h_mm: float = 68.0
     img_portrait_max_h_mm: float = 114.0
     img_pair_max_h_mm: float = 84.0
     # Cross-OS static print fonts (Windows: STZhongsong/STSong/YaHei | macOS: Songti SC/PingFang SC | Linux: Noto CJK)

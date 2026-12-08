@@ -54,8 +54,8 @@ def run_feishu(cli_args: List[str]) -> str:
 def main():
     t_all = time.perf_counter()
     ap = argparse.ArgumentParser(description="Cross-platform stage runner (prep / assemble) for transcript-layout v5.0")
-    ap.add_argument("--stage", required=True, choices=["prep", "assemble"])
-    ap.add_argument("--raw", default="", help="Raw transcript path (.txt / .docx / .md / .srt / .json)")
+    ap.add_argument("--stage", required=True, choices=["prep", "precheck", "assemble"])
+    ap.add_argument("--raw", default="", help="Raw transcript path (.txt/.docx/.md/.srt/.json) OR shareaudio.iflyrec.com URL / SAT... ID")
     ap.add_argument("--video", default="", help="Screen-recording video (.mp4/.mkv/.mov) for Feishu Minutes mode")
     ap.add_argument("--video-start-sec", type=float, default=0.0)
     ap.add_argument("--video-end-sec", type=float, default=0.0)
@@ -78,8 +78,10 @@ def main():
     ap.add_argument("--rectify-screen", action="store_true")
     ap.add_argument("--reverse-images", action="store_true")
     ap.add_argument("--keep-dividers", action="store_true")
+    ap.add_argument("--speaker-map", default="", help="Optional range->speaker map passed to verify_and_assemble.py")
     ap.add_argument("--theme", default="archival")
     ap.add_argument("--toc", action="store_true")
+    ap.add_argument("--no-toc", action="store_true")
     args = ap.parse_args()
 
     work = Path(args.work_dir)
@@ -98,15 +100,66 @@ def main():
     if not video_src and images_src and Path(images_src).suffix.lower() in VIDEO_EXTS:
         video_src, images_src = images_src, ""
 
+    if args.stage == "precheck":
+        if not plan_path.is_file():
+            raise SystemExit(f"PRECHECK FAIL: missing {plan_path}")
+        plan = json.loads(plan_path.read_text(encoding="utf-8"))
+        # Auto-discover chunks_out.json or agents/*_out.json
+        sources = []
+        if chunks_out_path.is_file():
+            data = json.loads(chunks_out_path.read_text(encoding="utf-8"))
+            sources = data if isinstance(data, list) else data.get("chunks", [])
+        elif (work / "agents").is_dir():
+            for fp in sorted((work / "agents").glob("*_out.json")):
+                d = json.loads(fp.read_text(encoding="utf-8"))
+                sources.extend(d if isinstance(d, list) else d.get("chunks", []))
+        got_chunks = {c.get("chunk_id"): c for c in sources if isinstance(c, dict) and c.get("chunk_id")}
+        missing_chunks = []
+        missing_paras = []
+        zero_edit_chunks = []
+        for ch in plan.get("chunks", []):
+            cid = ch["chunk_id"]
+            if cid not in got_chunks:
+                missing_chunks.append(cid)
+                continue
+            got_pids = {p.get("id") for p in got_chunks[cid].get("paragraphs", []) if isinstance(p, dict)}
+            miss_p = [p["id"] for p in ch["paragraphs"] if p["id"] not in got_pids]
+            if miss_p:
+                missing_paras.append(f"{cid}:{','.join(miss_p[:5])}")
+            ed_cnt = len(got_chunks[cid].get("edits") or []) + sum(len(p.get("edits") or []) for p in got_chunks[cid].get("paragraphs", []) if isinstance(p, dict))
+            if ed_cnt == 0:
+                zero_edit_chunks.append(cid)
+        if missing_chunks or missing_paras:
+            print(f"PRECHECK FAIL | missing_chunks={missing_chunks} | missing_paras={missing_paras}")
+            sys.exit(1)
+        print(
+            f"PRECHECK PASS | chunks={len(got_chunks)}/{len(plan.get('chunks', []))} complete"
+            + (f" | note: 0 logged edits in {len(zero_edit_chunks)} chunk(s)" if zero_edit_chunks else "")
+        )
+        return
+
     if args.stage == "prep":
         if not args.raw:
             ap.error("--raw is required for --stage prep")
         t1 = time.perf_counter()
         raw_slides_dir = work / "slides"
         if video_src:
+            auto_start_sec = args.video_start_sec
+            # Auto-skip long pre-meeting desktop/idle video if raw transcript starts > 120s in
+            if auto_start_sec <= 0 and os.path.isfile(args.raw):
+                try:
+                    sys.path.insert(0, str(SCRIPTS_DIR))
+                    from preprocess_transcript import load_raw_paragraphs
+                    _ps = load_raw_paragraphs(args.raw)
+                    _first_ts = next((p.get("t_sec") for p in _ps if p.get("t_sec") is not None), None)
+                    if _first_ts is not None and _first_ts > 120.0:
+                        auto_start_sec = max(0.0, _first_ts - 15.0)
+                        print(f"Auto-skipping pre-meeting idle video: transcript starts at {_first_ts:.0f}s -> --start-sec {auto_start_sec:.0f}")
+                except Exception:
+                    pass
             vargs = ["--video", video_src, "--output", str(raw_slides_dir)]
-            if args.video_start_sec > 0:
-                vargs += ["--start-sec", str(args.video_start_sec)]
+            if auto_start_sec > 0:
+                vargs += ["--start-sec", str(auto_start_sec)]
             if args.video_end_sec > 0:
                 vargs += ["--end-sec", str(args.video_end_sec)]
             if args.video_crop:
@@ -152,13 +205,16 @@ def main():
         ap.error("--pdf and --title are required for --stage assemble")
 
     t3 = time.perf_counter()
-    print(run_py("verify_and_assemble.py", [
+    v_args = [
         "--plan", str(plan_path),
         "--chunks-out", str(chunks_out_path),
         "--structure-out", str(struct_out_path),
         "--out-md", str(transcript_md),
         "--out-report", str(fidelity_report),
-    ]))
+    ]
+    if args.speaker_map:
+        v_args += ["--speaker-map", args.speaker_map]
+    print(run_py("verify_and_assemble.py", v_args))
     t3_s = time.perf_counter() - t3
 
     t4 = time.perf_counter()
@@ -186,6 +242,8 @@ def main():
         bargs += ["--md", args.md]
     if args.toc:
         bargs.append("--toc")
+    if args.no_toc:
+        bargs.append("--no-toc")
 
     manifest_path = os.path.splitext(args.pdf)[0] + ".manifest.json"
 

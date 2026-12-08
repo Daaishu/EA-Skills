@@ -49,6 +49,7 @@ class ImageAsset:
     filename: str
     width: int
     height: int
+    visual_density: str = "high"
 
     @property
     def is_portrait(self) -> bool:
@@ -102,6 +103,18 @@ def load_images(img_dir: Optional[str]) -> List[ImageAsset]:
         return []
     from PIL import Image
 
+    density_map: Dict[str, str] = {}
+    st_path = Path(img_dir) / "slides_text.json"
+    if st_path.is_file():
+        try:
+            st = json.loads(st_path.read_text(encoding="utf-8"))
+            for s in st.get("slides", []):
+                fn = s.get("filename")
+                if fn and s.get("visual_density"):
+                    density_map[fn] = str(s["visual_density"])
+        except Exception:
+            pass
+
     exts = {".jpg", ".jpeg", ".png", ".webp"}
     files = sorted(
         [
@@ -115,7 +128,15 @@ def load_images(img_dir: Optional[str]) -> List[ImageAsset]:
     for f in files:
         with Image.open(f) as im:
             w, h = im.size
-        assets.append(ImageAsset(path=str(f.resolve()), filename=f.name, width=w, height=h))
+        assets.append(
+            ImageAsset(
+                path=str(f.resolve()),
+                filename=f.name,
+                width=w,
+                height=h,
+                visual_density=density_map.get(f.name, "high"),
+            )
+        )
     return assets
 
 
@@ -661,7 +682,7 @@ def blocks_to_html(blocks, inline_images: bool = False) -> str:
         elif t == "figure":
             first_h1_after_break = False
             asset, lbl, cap_body = b[1], b[2], b[3]
-            cls = "portrait" if asset.is_portrait else "landscape"
+            cls = "portrait" if asset.is_portrait else ("landscape low-density" if asset.visual_density == "low" else "landscape")
             cap_inner = f'<span class="fig-idx">{escape(lbl)}</span>' + (
                 f'<span class="fig-desc">{escape(cap_body)}</span>' if cap_body else ""
             )
@@ -930,6 +951,9 @@ figure.plate.landscape .mat img {{
   max-width: 100%;
   max-height: {grid.img_landscape_max_h_mm}mm;
   width: auto; height: auto;
+}}
+figure.plate.landscape.low-density .mat img {{
+  max-height: {grid.img_low_density_max_h_mm}mm;
 }}
 figure.plate.portrait .mat img {{
   display: block;
@@ -1710,7 +1734,8 @@ def main():
     ap.add_argument("--logo", default="")
     ap.add_argument("--cover-image", default="")
     ap.add_argument("--theme", default="archival", choices=list(PALETTES.keys()))
-    ap.add_argument("--toc", action="store_true")
+    ap.add_argument("--toc", action="store_true", help="Force-enable Table of Contents page")
+    ap.add_argument("--no-toc", action="store_true", help="Force-disable Table of Contents even for >20-page monographs")
     ap.add_argument("--part-threshold", type=int, default=8)
     ap.add_argument("--no-parts", action="store_true")
     ap.add_argument("--pdf-engine", default="chrome", choices=["chrome", "word"])
@@ -1736,6 +1761,9 @@ def main():
         blocks = auto_distribute(blocks, images, used_files)
     blocks = split_parts(blocks, threshold=0 if args.no_parts else args.part_threshold)
 
+    # Default NO printed TOC page (even for 200-page monographs — navigate via PDF sidebar bookmarks!)
+    include_toc = bool(args.toc) and not bool(args.no_toc)
+
     meta = {
         "title": args.title,
         "event": args.event,
@@ -1749,7 +1777,7 @@ def main():
         sys.exit(1)
 
     if args.docx:
-        build_docx(blocks, meta, grid, palette, is_dark_cover, logo_path, cover_img, args.docx, include_toc=args.toc)
+        build_docx(blocks, meta, grid, palette, is_dark_cover, logo_path, cover_img, args.docx, include_toc=include_toc)
         print(f"  DOCX: {args.docx} ({os.path.getsize(args.docx) / 1024:.1f} KB)")
 
     if args.md:
@@ -1765,7 +1793,7 @@ def main():
     else:
         html = build_html(
             blocks, meta, grid, palette, is_dark_cover, logo_path,
-            cover_image_path=cover_img, include_toc=args.toc, inline_images=args.inline_images,
+            cover_image_path=cover_img, include_toc=include_toc, inline_images=args.inline_images,
         )
         html_path = os.path.splitext(args.pdf)[0] + "_tmp.html"
         Path(html_path).parent.mkdir(parents=True, exist_ok=True)
@@ -1777,7 +1805,7 @@ def main():
             print("ERROR: Chrome/Edge not found.", file=sys.stderr)
             sys.exit(1)
         html_to_pdf(chrome, html_path, args.pdf)
-        bookmarks = inject_pdf_outline_and_meta(args.pdf, blocks, meta, skip_pages=2 if args.toc else 1)
+        bookmarks = inject_pdf_outline_and_meta(args.pdf, blocks, meta, skip_pages=2 if include_toc else 1)
         if not args.keep_html and os.path.exists(html_path):
             os.remove(html_path)
         size = os.path.getsize(args.pdf)
@@ -1786,11 +1814,11 @@ def main():
 
     manifest_path = args.manifest or (os.path.splitext(args.pdf)[0] + ".manifest.json")
     manifest = {
-        "version": "4.0",
+        "version": "5.3",
         "grid": grid.name,
         "theme": args.theme,
         "pdf_engine": args.pdf_engine,
-        "include_toc": args.toc,
+        "include_toc": include_toc,
         "meta": meta,
         "inputs": {
             "markdown": str(Path(args.markdown).resolve()),

@@ -83,18 +83,37 @@ def natural_sort_key(path: Path):
 
 
 def classify_slide_role(slide_index: int, total_slides: int, text: str) -> str:
-    """Conservatively classify obvious cover / pure repeated TOC / thank-you end slides without dropping real content."""
+    """Conservatively classify obvious cover / pure repeated TOC / thank-you / pure slogan back-cover slides."""
     clean = re.sub(r"\s+", " ", text or "").strip()
     compact = re.sub(r"[\s·•\-—:：,.，。!！?？\d]", "", clean)
     if slide_index == 1 and len(clean) < 130 and not re.search(r"[1一][、.．]", clean):
         return "cover"
-    if slide_index == total_slides and len(compact) <= 10 and any(
-        k in compact for k in ("谢谢", "感谢", "致谢", "敬请指正", "Thank", "QA")
-    ):
-        return "thanks"
+    if slide_index >= total_slides - 1:
+        if slide_index == total_slides and len(compact) <= 10 and any(
+            k in compact for k in ("谢谢", "感谢", "致谢", "敬请指正", "Thank", "QA")
+        ):
+            return "thanks"
+        # Strip standard brand logo text to detect pure slogan back-covers (e.g. "解放生产力 释放想象力", even when duplicated on last 2 pages)
+        non_brand = re.sub(r"(?:科大讯飞|iFLYTEK|IFLYTEK)", "", compact, flags=re.IGNORECASE)
+        has_digits = bool(re.search(r"\d", clean))
+        if not has_digits and 0 < len(non_brand) <= 18:
+            return "closing"
     if re.match(r"^(目录|CATALOGUE|CONTENTS)\b", clean, re.IGNORECASE) and len(clean) < 120:
         return "toc"
     return "content"
+
+
+def classify_visual_density(text: str, role: str) -> str:
+    """Tag pure divider/minimal title slides as 'low' density so high-density charts stay 100% 166mm full width."""
+    if role != "content":
+        return "low"
+    clean = re.sub(r"\s+", " ", text or "").strip()
+    non_brand = re.sub(r"(?:科大讯飞|iFLYTEK|IFLYTEK)", "", clean, flags=re.IGNORECASE)
+    non_brand_compact = re.sub(r"\s+", "", non_brand)
+    has_digits = bool(re.search(r"\d", non_brand))
+    if not has_digits and 0 < len(non_brand_compact) <= 24:
+        return "low"
+    return "high"
 
 
 def _render_pdf_page_worker(args_tuple) -> Tuple[dict, dict]:
@@ -139,6 +158,7 @@ def _render_pdf_page_worker(args_tuple) -> Tuple[dict, dict]:
         "text": text,
         "char_count": len(re.sub(r"\s+", "", text)),
         "role_hint": role,
+        "visual_density": classify_visual_density(text, role),
         "needs_vision": len(re.sub(r"\s+", "", text)) < 8 and role == "content",
     }
     return img_rec, text_rec
@@ -214,6 +234,7 @@ def extract_pptx_texts(pptx_path: str, include_hidden: bool = False) -> List[dic
                 "text": text,
                 "char_count": len(re.sub(r"\s+", "", text)),
                 "role_hint": role,
+                "visual_density": classify_visual_density(text, role),
                 "needs_vision": len(re.sub(r"\s+", "", text)) < 8 and role == "content",
             }
         )
