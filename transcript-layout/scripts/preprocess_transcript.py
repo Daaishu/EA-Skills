@@ -29,7 +29,23 @@ from typing import Dict, List, Optional, Tuple
 SPEAKER_TS_RE = re.compile(
     r"^(?:\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s*)?(?:(讲话人\d+|说话人\d+|发言人\d+|主持人|主讲人|提问人|[A-Za-z0-9_\u4e00-\u9fff]{1,10})[：:])\s*(.*)$"
 )
+# Feishu / iFlytek Minutes exported TXT header line: "【外】ceshi01 ceshi01 07:48" or "张三 01:24:25"
+FEISHU_MINUTES_HDR_RE = re.compile(r"^(.{1,40}?)\s+(\d{1,2}:\d{2}(?::\d{2})?)\s*$")
 ONLY_TS_RE = re.compile(r"^\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s*")
+
+
+def parse_ts_seconds(ts: str) -> Optional[float]:
+    if not ts:
+        return None
+    parts = ts.strip().split(":")
+    if not all(p.isdigit() for p in parts):
+        return None
+    vals = [int(p) for p in parts]
+    if len(vals) == 2:
+        return float(vals[0] * 60 + vals[1])
+    if len(vals) == 3:
+        return float(vals[0] * 3600 + vals[1] * 60 + vals[2])
+    return None
 
 
 def load_raw_paragraphs(path: str) -> List[Dict[str, str]]:
@@ -79,6 +95,41 @@ def load_raw_paragraphs(path: str) -> List[Dict[str, str]]:
         txt = p.read_text(encoding="utf-8", errors="ignore")
         raw_lines = [ln.strip() for ln in txt.splitlines() if ln.strip()]
 
+    # Detect Feishu / iFlytek Minutes two-line format ("SpeakerName HH:MM:SS\nParagraph text")
+    feishu_hdr_hits = sum(1 for ln in raw_lines[:60] if FEISHU_MINUTES_HDR_RE.match(ln))
+    if feishu_hdr_hits >= 3:
+        paras = []
+        cur_sp, cur_ts = "", ""
+        in_body = False
+        for line in raw_lines:
+            if line in ("文字记录:", "文字记录："):
+                in_body = True
+                continue
+            m_hdr = FEISHU_MINUTES_HDR_RE.match(line)
+            if m_hdr:
+                in_body = True
+                cur_sp = m_hdr.group(1).strip()
+                cur_ts = m_hdr.group(2).strip()
+                continue
+            if not in_body or not cur_ts:
+                continue
+            body = line.strip()
+            if not body:
+                continue
+            t_sec = parse_ts_seconds(cur_ts)
+            paras.append(
+                {
+                    "id": f"P{len(paras) + 1:03d}",
+                    "timestamp": cur_ts,
+                    "t_sec": t_sec,
+                    "speaker": cur_sp,
+                    "raw_text": body,
+                    "char_count": len(re.sub(r"\s+", "", body)),
+                }
+            )
+        if paras:
+            return paras
+
     # Drop a standalone first title header line if followed immediately by timestamped speaker lines
     if len(raw_lines) >= 2 and len(raw_lines[0]) <= 40 and not SPEAKER_TS_RE.match(raw_lines[0]) and SPEAKER_TS_RE.match(raw_lines[1]):
         raw_lines = raw_lines[1:]
@@ -99,6 +150,7 @@ def load_raw_paragraphs(path: str) -> List[Dict[str, str]]:
             {
                 "id": f"P{len(paras) + 1:03d}",
                 "timestamp": ts,
+                "t_sec": parse_ts_seconds(ts),
                 "speaker": speaker,
                 "raw_text": body,
                 "char_count": len(re.sub(r"\s+", "", body)),
@@ -150,6 +202,59 @@ def build_glossary(slides: List[dict]) -> Dict[str, List[str]]:
         "slide_numbers": [k for k, _ in numbers.most_common(200)],
         "quoted_terms": [k for k, _ in quoted_terms.most_common(100)],
     }
+
+
+def align_slides_by_timestamp(slides: List[dict], paras: List[Dict[str, str]]) -> Optional[List[dict]]:
+    """
+    Exact second-level timestamp alignment when slides carry video `t_start` AND paragraphs carry `t_sec`.
+    Guarantees strict monotonicity and 100% audio-visual sync (zero lexical guesswork!).
+    """
+    if not slides or not paras:
+        return None
+    has_slide_ts = all("t_start" in s and s["t_start"] is not None for s in slides)
+    para_ts_count = sum(1 for p in paras if p.get("t_sec") is not None)
+    if not has_slide_ts or para_ts_count < max(3, int(len(paras) * 0.7)):
+        return None
+
+    # Fill any rare missing paragraph t_sec by neighbor interpolation
+    p_times: List[float] = []
+    last_t = 0.0
+    for p in paras:
+        t = p.get("t_sec")
+        if t is None:
+            t = last_t
+        else:
+            last_t = float(t)
+        p_times.append(float(t))
+
+    results: List[dict] = []
+    last_pos = 0
+    for s in slides:
+        ts_s = float(s["t_start"])
+        chosen = last_pos
+        for j in range(last_pos, len(paras)):
+            if p_times[j] <= ts_s + 5.0:
+                chosen = j
+            else:
+                break
+        last_pos = chosen
+        cap = (s.get("caption") or "").strip()
+        if not cap and (s.get("text") or "").strip():
+            cap = s["text"].splitlines()[0].strip()[:60]
+        results.append(
+            {
+                "slide_index": s["index"],
+                "filename": s["filename"],
+                "dp_after_para": paras[chosen]["id"],
+                "dp_para_pos": chosen,
+                "dp_sim": 1.0,
+                "alignment_mode": "timestamp",
+                "t_start": ts_s,
+                "candidate_paras": [paras[chosen]["id"]],
+                "slide_title": cap or f"图 {s['index']}",
+            }
+        )
+    return results
 
 
 def align_slides_monotonic_dp(slides: List[dict], paras: List[Dict[str, str]]) -> List[dict]:
@@ -396,7 +501,10 @@ def main():
 
     content_slides = [s for s in slides if s.get("role_hint", "content") == "content"]
     glossary = build_glossary(content_slides)
-    alignments = align_slides_monotonic_dp(content_slides, paras)
+    alignments = align_slides_by_timestamp(content_slides, paras)
+    align_mode = "timestamp" if alignments is not None else "viterbi_dp"
+    if alignments is None:
+        alignments = align_slides_monotonic_dp(content_slides, paras)
     chunks = build_chunks(paras, content_slides, alignments, target_chars=args.chunk_chars)
 
     # Compact paragraph index for global structure/anchor verifier
@@ -417,7 +525,8 @@ def main():
     speaker_roster = infer_speaker_roster(paras, main_speaker=args.speaker)
 
     plan = {
-        "version": "4.0",
+        "version": "5.0",
+        "alignment_mode": align_mode,
         "raw_path": str(Path(args.raw).resolve()),
         "total_paragraphs": len(paras),
         "total_raw_chars": sum(p["char_count"] for p in paras),

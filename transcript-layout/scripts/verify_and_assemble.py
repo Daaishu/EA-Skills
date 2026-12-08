@@ -33,10 +33,12 @@ LEFTOVER_ASR_RE = re.compile(r"(?:\[\d{1,2}:\d{2}(?::\d{2})?\]|讲话人\d+[：:
 CN_DIGITS = {"零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
 CN_UNITS = {"十": 10, "百": 100, "千": 1000, "万": 10000, "亿": 100000000}
 
-# Deterministic, zero-risk speech-stutter cleanup for Patch Mode (never touches real meaning/habits)
+# Deterministic, zero-risk speech-stutter & ASR floating-particle cleanup for Patch Mode
 STUTTER_RULES = [
     (re.compile(r"^[呃嗯唉啊]+[，,。.\s]+"), ""),
-    (re.compile(r"([，,。；;：:\s])[呃嗯]+[，,]\s*"), r"\1"),
+    (re.compile(r"([，,。；;：:\s])[呃嗯啊]+[，,]\s*"), r"\1"),
+    # Feishu Minutes ASR floating comma-before-particle artifacts ("在这个里面，呢实际上" -> "在这个里面呢，实际上")
+    (re.compile(r"[，,]\s*([呢嘛哈啊])\s*(?=[\u4e00-\u9fff])"), r"\1，"),
     (re.compile(r"(?:这个){2,3}"), "这个"),
     (re.compile(r"(?:那个){2,3}"), "那个"),
     (re.compile(r"(?:就是){2,3}"), "就是"),
@@ -127,6 +129,9 @@ def apply_patch_entry(raw_text: str, entry: dict) -> Tuple[str, List[str]]:
     """
     direct_text = (entry.get("text") or "").strip()
     if direct_text:
+        # Guard against LLM JSON double-escaped literal "\n\n" / "\n" leaking into body text
+        direct_text = direct_text.replace("\\n\\n", "\n\n").replace("\\n", "\n")
+        direct_text = re.sub(r"\n{3,}", "\n\n", direct_text).strip()
         return direct_text, []
 
     txt = raw_text.strip()

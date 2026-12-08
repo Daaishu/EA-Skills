@@ -48,7 +48,8 @@ class AuditReport:
 
 
 def norm_key(text: str) -> str:
-    s = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+    s = (text or "").replace("\u2060", "").replace("\ufeff", "")
+    s = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", s)
     s = re.sub(r"\*\*(.+?)\*\*", r"\1", s)
     s = re.sub(r"`([^`]+)`", r"\1", s)
     s = re.sub(r"(?<!\*)\*([^*]+?)\*(?!\*)", r"\1", s)
@@ -133,7 +134,17 @@ def check_pdf(
                 heading_keys.add(stripped)
 
     all_body_text_parts = []
-    body_start_page = 2 if include_toc else 1
+    # Auto-detect multi-page TOC end so long monographs with 30+ TOC entries never false-flag page 3
+    body_start_page = 1
+    if include_toc:
+        body_start_page = 2
+        for pi_probe in range(1, min(6, n_pages)):
+            p_lines = [ln.strip() for ln in doc[pi_probe].get_text("text").splitlines() if ln.strip()]
+            # Body pages contain at least one prose paragraph (>48 chars) not in heading_keys
+            has_prose = any(len(norm_key(ln)) >= 48 and norm_key(ln) not in heading_keys for ln in p_lines)
+            if has_prose:
+                body_start_page = pi_probe
+                break
     prev_ended_with_img = False
 
     for pi in range(n_pages):
