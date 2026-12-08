@@ -114,15 +114,23 @@ def main():
             print(run_py("extract_video_slides.py", vargs))
             slides_text = raw_slides_dir / "slides_text.json"
         elif images_src:
-            pargs = ["--source", images_src, "--output", str(raw_slides_dir)]
-            if not args.keep_dividers and Path(images_src).suffix.lower() in (".pdf", ".pptx", ".ppt"):
-                pargs.append("--skip-dividers")
-            if args.rectify_screen:
-                pargs.append("--rectify-screen")
-            if args.reverse_images:
-                pargs.append("--reverse")
-            print(run_py("prepare_images.py", pargs))
-            slides_text = raw_slides_dir / "slides_text.json"
+            src_p = Path(images_src)
+            if args.rectify_screen and (src_p.is_dir() or src_p.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp", ".bmp")):
+                rargs = ["--source", images_src, "--output", str(raw_slides_dir)]
+                if args.reverse_images:
+                    rargs.append("--reverse")
+                print(run_py("rectify_slides.py", rargs))
+                slides_text = raw_slides_dir / "slides_text.json"
+            else:
+                pargs = ["--source", images_src, "--output", str(raw_slides_dir)]
+                if not args.keep_dividers and src_p.suffix.lower() in (".pdf", ".pptx", ".ppt"):
+                    pargs.append("--skip-dividers")
+                if args.rectify_screen:
+                    pargs.append("--rectify-screen")
+                if args.reverse_images:
+                    pargs.append("--reverse")
+                print(run_py("prepare_images.py", pargs))
+                slides_text = raw_slides_dir / "slides_text.json"
 
         pre_args = ["--raw", args.raw, "--out", str(plan_path), "--chunk-chars", str(args.chunk_chars)]
         if args.speaker:

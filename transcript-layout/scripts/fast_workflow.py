@@ -88,6 +88,19 @@ SKILL_SCRIPTS = resolve_scripts_dir(args.get("scripts_dir", ""))
 SKILL_PYTHON = resolve_skill_python()
 VIDEO_EXTS = {".mp4", ".mkv", ".mov", ".avi", ".webm", ".m4v"}
 
+VISION_QUAD_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "source": {"type": "string"},
+        "is_ppt": {"type": "boolean"},
+        "corners": {
+            "type": "array",
+            "items": {"type": "array", "items": {"type": "number"}},
+        },
+    },
+    "required": ["source", "is_ppt", "corners"],
+}
+
 VISION_BATCH_SCHEMA = {
     "type": "object",
     "properties": {
@@ -391,14 +404,45 @@ if video_source:
         ext_args += ["--crop", video_crop]
     log(run_py("extract_video_slides.py", ext_args))
 elif images_source:
-    prep_args = ["--source", images_source, "--output", str(images_dir)]
-    if skip_dividers and Path(images_source).suffix.lower() in (".pdf", ".pptx", ".ppt"):
-        prep_args.append("--skip-dividers")
-    if rectify_screen:
-        prep_args.append("--rectify-screen")
-    if reverse_images:
-        prep_args.append("--reverse")
-    log(run_py("prepare_images.py", prep_args))
+    src_p = Path(images_source)
+    is_photo_src = src_p.is_dir() or src_p.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp", ".bmp")
+    if rectify_screen and is_photo_src:
+        # v5.1 CamScanner-grade multi-core forum PPT photo rectifier (PPT-only + burst dedup + 2x2 vision sheets)
+        rec_args = ["--source", images_source, "--output", str(images_dir)]
+        if reverse_images:
+            rec_args.append("--reverse")
+        log(run_py("rectify_slides.py", rec_args))
+        # Tier-2 Parallel Vision 4-corner refinement ONLY for low-confidence (<0.78) edge-case photos!
+        if slides_text_json.is_file():
+            st_pre = json.loads(slides_text_json.read_text(encoding="utf-8"))
+            need_q = st_pre.get("needs_vision_quad", [])
+            if need_q:
+                log(f"Running Tier-2 parallel Vision 4-corner refinement on {len(need_q)} low-confidence photo(s)...")
+                q_res = await parallel(
+                    need_q,
+                    lambda item: agent(
+                        f"请用 read_file 查看现场照片 `{item['source']}`：\n"
+                        f"1. 如果画面中不包含清晰的演讲 PPT / 投影大屏（例如纯人物照、观众席或舞台远景），设 `is_ppt: false, corners: []`；\n"
+                        f"2. 如果包含 PPT 大屏，设 `is_ppt: true`，并按【左上、右上、右下、左下】顺序给出 PPT 画面四个角点在整张图中的 0-100 百分比坐标 `[[x1,y1],[x2,y2],[x3,y3],[x4,y4]]`（只框 PPT 画面本身，不含周围黑场或舞台）。\n"
+                        f"调用 finish 返回 JSON（source=\"{item['source']}\"）。",
+                        schema=VISION_QUAD_SCHEMA,
+                        role=f"Rectify Quad ({item['filename']})",
+                        type_name="research",
+                        model="flash",
+                    ),
+                )
+                corners_path = work_dir / "vision_corners.json"
+                corners_path.write_text(json.dumps(q_res, ensure_ascii=False, indent=2), encoding="utf-8")
+                log(run_py("rectify_slides.py", ["--source", images_source, "--output", str(images_dir), "--apply-corners", str(corners_path)]))
+    else:
+        prep_args = ["--source", images_source, "--output", str(images_dir)]
+        if skip_dividers and src_p.suffix.lower() in (".pdf", ".pptx", ".ppt"):
+            prep_args.append("--skip-dividers")
+        if rectify_screen:
+            prep_args.append("--rectify-screen")
+        if reverse_images:
+            prep_args.append("--reverse")
+        log(run_py("prepare_images.py", prep_args))
 
 if slides_text_json.is_file():
     st_meta = json.loads(slides_text_json.read_text(encoding="utf-8"))
@@ -430,7 +474,7 @@ if slides_text_json.is_file():
 2. `role_hint`：
    - `"content"`：有实质内容的演示页/图表页/关键现场演示页/各讲者报告封面页；
    - `"divider"`：纯重复目录页、纯章节号过场页或纯“谢谢/Thanks”尾页；
-   - `"junk"`：纯桌面壁纸、锁屏、PPT编辑界面过渡、黑屏或与相邻页完全重复的冗余帧；
+   - `"junk"`：纯桌面壁纸、锁屏、PPT编辑界面过渡、黑屏、非PPT的纯现场人物/观众照片，或与相邻页完全重复的冗余帧；
 3. `caption`：精炼中文图注（≤18字，无句号、无“如图所示”）；
 4. `text`：完整准确提取画面上所有标题、要点、人名、机构名、英文术语/论文名/模型名与所有数字/百分比。
 

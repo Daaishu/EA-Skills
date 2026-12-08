@@ -437,160 +437,18 @@ def _trim_uniform_border(img):
 
 
 def _rectify_conference_screen(pil_img):
-    """
-    RANSAC 4-corner perspective rectification + LED cool-blue cast neutralization
-    for auditorium projection-screen photos. Falls back gracefully if no bright screen detected.
-    """
+    """Delegate to v5.1 CamScanner-grade multi-strategy perspective rectifier in rectify_slides.py."""
     try:
-        import numpy as np
-        from PIL import Image, ImageFilter
-    except ImportError:
-        return pil_img
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from rectify_slides import detect_screen_quad, warp_and_enhance_slide
 
-    arr = np.array(pil_img)
-    H, W, _ = arr.shape
-    R = arr[:, :, 0].astype(np.int16)
-    G = arr[:, :, 1].astype(np.int16)
-    B = arr[:, :, 2].astype(np.int16)
-    raw_mask = (B > 125) & (G > 115) & ((B - R) >= 0)
-    if raw_mask.mean() < 0.10:
-        return pil_img
-
-    # Downsampled 4-connected largest component
-    step = 4
-    small = raw_mask[::step, ::step]
-    sh, sw = small.shape
-    visited = np.zeros_like(small, dtype=bool)
-    best: List[Tuple[int, int]] = []
-    for r in range(sh):
-        for c in range(sw):
-            if small[r, c] and not visited[r, c]:
-                q = deque([(r, c)])
-                visited[r, c] = True
-                comp = [(r, c)]
-                while q:
-                    cr, cc = q.popleft()
-                    for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-                        nr, nc = cr + dr, cc + dc
-                        if 0 <= nr < sh and 0 <= nc < sw and small[nr, nc] and not visited[nr, nc]:
-                            visited[nr, nc] = True
-                            q.append((nr, nc))
-                            comp.append((nr, nc))
-                if len(comp) > len(best):
-                    best = comp
-    if len(best) < sh * sw * 0.08:
-        return pil_img
-
-    keep_small = np.zeros_like(small, dtype=bool)
-    for r, c in best:
-        keep_small[r, c] = True
-    dil = keep_small.copy()
-    for dr in (-2, -1, 0, 1, 2):
-        for dc in (-2, -1, 0, 1, 2):
-            shifted = np.zeros_like(keep_small)
-            r0, r1 = max(0, dr), sh + min(0, dr)
-            c0, c1 = max(0, dc), sw + min(0, dc)
-            shifted[r0:r1, c0:c1] = keep_small[r0 - dr : r1 - dr, c0 - dc : c1 - dc]
-            dil |= shifted
-    cc_mask = raw_mask & np.repeat(np.repeat(dil, step, axis=0), step, axis=1)[:H, :W]
-
-    ys_all, xs_all = np.where(cc_mask)
-    xmin, xmax = int(xs_all.min()), int(xs_all.max())
-    ymin, ymax = int(ys_all.min()), int(ys_all.max())
-    bw, bh = xmax - xmin, ymax - ymin
-    if bw < W * 0.35 or bh < H * 0.30:
-        return pil_img
-
-    def ransac_line(xs, ys, prefer="none", tol=2.5, iters=500):
-        n = len(xs)
-        if n < 20:
-            return None
-        rng = np.random.default_rng(42)
-        best_score, best_inl = -1e9, None
-        for _ in range(iters):
-            i, j = rng.integers(0, n, size=2)
-            if abs(xs[j] - xs[i]) < 40:
-                continue
-            a = (ys[j] - ys[i]) / (xs[j] - xs[i])
-            if abs(a) > 0.35:
-                continue
-            b = ys[i] - a * xs[i]
-            resid = ys - (a * xs + b)
-            inl = np.abs(resid) <= tol
-            cnt = int(inl.sum())
-            if cnt < 20:
-                continue
-            score = float(cnt)
-            if prefer == "high_y":
-                score -= int((resid > tol * 2.5).sum()) * 4.0
-            elif prefer == "low_y":
-                score -= int((resid < -tol * 2.5).sum()) * 4.0
-            if score > best_score:
-                best_score, best_inl = score, inl
-        if best_inl is None:
-            return None
-        xi, yi = xs[best_inl], ys[best_inl]
-        a, b = np.linalg.lstsq(np.vstack([xi, np.ones(len(xi))]).T, yi, rcond=None)[0]
-        return float(a), float(b)
-
-    top_x, top_y, bot_x, bot_y = [], [], [], []
-    for x in range(xmin + int(bw * 0.05), xmax - int(bw * 0.05), 2):
-        col = np.where(cc_mask[:, x])[0]
-        if len(col) > 20:
-            top_x.append(x)
-            top_y.append(col[0])
-            bot_x.append(x)
-            bot_y.append(col[-1])
-
-    left_y, left_x, right_y, right_x = [], [], [], []
-    for y in range(ymin + int(bh * 0.12), ymax - int(bh * 0.18), 2):
-        row = np.where(cc_mask[y, :])[0]
-        if len(row) > 40:
-            left_y.append(y)
-            left_x.append(row[0])
-            right_y.append(y)
-            right_x.append(row[-1])
-
-    lt = ransac_line(np.array(top_x, float), np.array(top_y, float), prefer="low_y")
-    lb = ransac_line(np.array(bot_x, float), np.array(bot_y, float), prefer="high_y")
-    ll = ransac_line(np.array(left_y, float), np.array(left_x, float), prefer="low_y")
-    lr = ransac_line(np.array(right_y, float), np.array(right_x, float), prefer="high_y")
-    if not all((lt, lb, ll, lr)):
-        return pil_img
-
-    def ix(ah, bh_, av, bv):
-        x = (av * bh_ + bv) / (1.0 - av * ah)
-        return np.array([x, ah * x + bh_], dtype=float)
-
-    tl, tr, br, bl = ix(*lt, *ll), ix(*lt, *lr), ix(*lb, *lr), ix(*lb, *ll)
-
-    def bilerp(u, v):
-        return tuple(((tl * (1 - u) + tr * u) * (1 - v) + (bl * (1 - u) + br * u) * v).tolist())
-
-    src_pts = [bilerp(0.005, 0.006), bilerp(0.995, 0.006), bilerp(0.995, 0.994), bilerp(0.005, 0.994)]
-    out_w, out_h = 1500, 844
-    dst_pts = [(0, 0), (out_w, 0), (out_w, out_h), (0, out_h)]
-    M, rhs = [], []
-    for (x, y), (u, v) in zip(dst_pts, src_pts):
-        M.append([x, y, 1, 0, 0, 0, -u * x, -u * y])
-        rhs.append(u)
-        M.append([0, 0, 0, x, y, 1, -v * x, -v * y])
-        rhs.append(v)
-    coeffs = tuple(np.linalg.solve(np.array(M, float), np.array(rhs, float)).tolist())
-    warped = pil_img.transform((out_w, out_h), Image.Transform.PERSPECTIVE, coeffs, resample=Image.Resampling.BICUBIC)
-
-    # Neutralize cool-blue LED cast from clean top margin strip
-    warr = np.array(warped, dtype=np.float32)
-    strip = warr[6:26, int(out_w * 0.05) : int(out_w * 0.60), :]
-    lum = 0.299 * strip[:, :, 0] + 0.587 * strip[:, :, 1] + 0.114 * strip[:, :, 2]
-    bright = strip[lum > 140]
-    if len(bright) >= 150:
-        wp = np.percentile(bright, 80, axis=0)
-        target = np.array([251.0, 250.0, 247.0], dtype=np.float32)
-        gains = np.clip(target / np.maximum(wp - 10.0, 80.0), 0.95, 1.55)
-        warr = np.clip((warr - 10.0) * gains[None, None, :], 0, 255)
-    res = Image.fromarray(warr.astype(np.uint8)).filter(ImageFilter.UnsharpMask(radius=1.0, percent=35, threshold=4))
-    return res
+        quad, conf, _ = detect_screen_quad(pil_img)
+        if quad is not None and conf >= 0.45:
+            clean, _, _ = warp_and_enhance_slide(pil_img, quad, enhance=True)
+            return clean
+    except Exception:
+        pass
+    return pil_img
 
 
 def compress_one(task: Tuple[int, str, str, int, int, int, bool, bool]) -> dict:
